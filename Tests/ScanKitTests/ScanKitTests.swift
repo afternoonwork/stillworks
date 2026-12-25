@@ -1,0 +1,168 @@
+import Foundation
+import Testing
+@testable import ScanKit
+
+func fixture(_ name: String) throws -> String {
+    try String(contentsOf: Bundle.module.url(forResource: "Fixtures/\(name)", withExtension: "txt")!, encoding: .utf8)
+}
+
+func folder() throws -> URL {
+    let f = FileManager.default.temporaryDirectory.appendingPathComponent("stillworks test \(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: f, withIntermediateDirectories: true)
+    return f
+}
+
+let hasSane = FileManager.default.isExecutableFile(atPath: Files.sane.appendingPathComponent("scanimage").path)
+
+@Suite struct ScannerList {
+    @Test func knowsTheImportantModels() {
+        func find(_ v: UInt16, _ p: UInt16) -> KnownScanner? { .find(USBNumber(vendor: v, product: p)) }
+        #expect(find(0x04a9, 0x1901)?.level == .tested)
+        #expect(find(0x04a9, 0x1908)?.level == .expected)  // 9000F
+        #expect(find(0x0686, 0x400e)?.driver == "avision")  // the last model of its maker in SANE's file
+        #expect(find(0x04b8, 0x012c)?.driver == "epson2")  // V700, also in the older epson driver
+        #expect(find(0x04b8, 0x013a)?.level == .unsupported)  // V600
+        #expect(find(0x04a9, 0x2228)?.reason == .damage)  // 4400F
+    }
+
+    @Test func everyUsableScannerHasADriverAndNoOtherHas() {
+        #expect(KnownScanner.all.allSatisfy { ($0.level == .unsupported) == $0.driver.isEmpty && !$0.names.isEmpty })
+        #expect(KnownScanner.all.filter { $0.level <= .confirmed }.count == 1)  // only claim what was really tested
+    }
+
+    @Test func refusesDangerousScanners() throws {
+        let known = try #require(KnownScanner.find(USBNumber(vendor: 0x04a9, product: 0x2228)))
+        #expect(throws: ScanError.unsupported("Canon CanoScan 4400F", .damage)) { try FilmScanner.connect(known) }
+    }
+}
+
+@Suite struct Options {
+    @Test func readsThe8800F() throws {
+        let o = Option.parse(try fixture("8800f"))
+        #expect(o["resolution"]?.values == .numbers([75, 150, 300, 600, 1200, 2400, 4800]))
+        #expect(o["resolution"]?.unit == "dpi")
+        #expect(o["source"]?.words == ["Flatbed", "Transparency Unit"])
+        #expect(o["mode"]?.value == "Color")
+        #expect(o["x"]?.values == .range(0...216.069, step: 0))
+        #expect(o["button-1"] == nil)  // only a sensor
+        #expect(o["threshold"] == nil)  // inactive
+    }
+
+    @Test func readsThePretendScanner() throws {
+        let o = Option.parse(try fixture("pretend"))
+        #expect(o["resolution"]?.values == .range(1...1200, step: 1))
+        #expect(o["depth"]?.values == .numbers([1, 8, 16]))
+        #expect(o["hand-scanner"]?.values == .flag)
+        #expect(o["test-picture"]?.words.first == "Solid black")
+    }
+
+    @Test func keepsBracketsInsideWords() {
+        let o = Option.parse("    --gamma-correction User defined (Gamma=1.0)|User defined (Gamma=1.8) [User defined (Gamma=1.8)] [advanced]")
+        #expect(o["gamma-correction"]?.words == ["User defined (Gamma=1.0)", "User defined (Gamma=1.8)"])
+        #expect(o["gamma-correction"]?.value == "User defined (Gamma=1.8)")
+        #expect(Words.untouched(o).arguments == ["--gamma-correction=User defined (Gamma=1.0)"])
+        #expect(Words.untouched(o).straight)
+    }
+
+    @Test func countsNikonDotsInMillimetres() throws {
+        let o = Option.parse("""
+            --resolution 2900|1450|725dpi [2900]
+            -l 0..2590pel (in steps of 1) [0]
+            -t 0..3945pel (in steps of 1) [0]
+            -x 0..2590pel (in steps of 1) [2590]
+            -y 0..3945pel (in steps of 1) [3945]
+        """)
+        let s = try #require(Source(light: .film, arguments: [], options: o, bits: 16, straight: false))
+        #expect(abs(s.width - 22.68) < 0.01 && abs(s.height - 34.55) < 0.01)
+        #expect(try ScanRequest(source: s, dpi: 1450, area: Area(x: 1, y: 0, width: 10, height: 10)).arguments().suffix(8) == ["-l", "114", "-t", "0", "-x", "1141", "-y", "1141"])
+    }
+}
+
+@Suite struct Requests {
+    let source = Source(light: .film, arguments: ["--source=T"], resolutions: [300, 600], left: 0, top: 0, width: 200, height: 250, perMillimetre: 1, bits: 16, straight: true)
+
+    @Test func refusesWhatTheScannerCannotDo() {
+        #expect(throws: ScanError.self) { try ScanRequest(source: source, dpi: 400).arguments() }
+        #expect(throws: ScanError.self) { try ScanRequest(source: source, dpi: 300, area: Area(x: 190, y: 0, width: 20, height: 20)).arguments() }
+        #expect(source.resolution(atLeast: 400) == 600 && source.resolution(atLeast: 9600) == 600)
+    }
+
+    @Test func explainsWhatDriversSay() {
+        #expect(ScanError.from("scanimage: open of device pixma failed: Invalid argument") == .notFound)
+        #expect(ScanError.from("scanimage: open of device x failed: Device busy") == .busy)
+        #expect(ScanError.from("scanimage: sane_start: Error during device I/O") == .connection)
+        #expect(ScanError.from("[gt68xx] Couldn't open firmware file") == .needsFirmware)
+    }
+
+    @Test func neverReplacesAFile() throws {
+        let f = try folder()
+        defer { try? FileManager.default.removeItem(at: f) }
+        let a = f.appendingPathComponent("a"), b = f.appendingPathComponent("b.tif")
+        try "new".write(to: a, atomically: true, encoding: .utf8)
+        try "old".write(to: b, atomically: true, encoding: .utf8)
+        #expect(throws: ScanError.exists("b.tif")) { try place(a, b) }
+        #expect(try String(contentsOf: b, encoding: .utf8) == "old")
+    }
+}
+
+/// The whole way through the real scanimage, with SANE's pretend scanner.
+@Suite(.serialized, .enabled(if: hasSane)) struct PretendScanner {
+    @Test func scansAndNeverOverwrites() throws {
+        let f = try folder(), s = try FilmScanner.pretend()
+        defer { try? FileManager.default.removeItem(at: f); s.sane.cleanUp() }
+        let glass = try #require(s.abilities.source(.glass))
+        let request = ScanRequest(source: glass, dpi: 150, area: Area(x: 10, y: 10, width: 50, height: 40)), file = f.appendingPathComponent("one.tif")
+        let record = try s.job().run(request, to: file)
+        #expect(record.bits == 16 && abs(record.pixels[0] - 295) <= 1 && abs(record.pixels[1] - 236) <= 1)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: f.path).sorted() == ["one.json", "one.tif"])
+        #expect(throws: ScanError.exists("one.tif")) { try s.job().run(request, to: file) }
+    }
+
+    /// The driver waits before each part, so the scan is certainly still running.
+    private func slow(_ s: FilmScanner) throws -> Source {
+        let g = try #require(s.abilities.source(.glass))
+        return Source(light: .glass, arguments: g.arguments + ["--read-delay=yes", "--read-delay-duration=200000", "--read-limit=yes", "--read-limit-size=1000"],
+                      resolutions: g.resolutions, left: 0, top: 0, width: g.width, height: g.height, perMillimetre: 1, bits: 16, straight: false)
+    }
+
+    @Test func cancelLeavesNothingBehind() throws {
+        let f = try folder(), s = try FilmScanner.pretend(), job = s.job()
+        defer { try? FileManager.default.removeItem(at: f); s.sane.cleanUp() }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 1) { job.cancel() }
+        let request = ScanRequest(source: try slow(s), dpi: 300)
+        #expect(throws: ScanError.cancelled) { try job.run(request, to: f.appendingPathComponent("x.tif")) }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: f.path).isEmpty)
+    }
+
+    @Test func refusesASecondScanAndReportsErrors() throws {
+        let f = try folder(), s = try FilmScanner.pretend(), job = s.job()
+        defer { try? FileManager.default.removeItem(at: f); s.sane.cleanUp() }
+        let request = ScanRequest(source: try slow(s), dpi: 300), done = DispatchSemaphore(value: 0)
+        DispatchQueue.global().async { _ = try? job.run(request, to: f.appendingPathComponent("x.tif")); done.signal() }
+        Thread.sleep(forTimeInterval: 0.5)
+        #expect(throws: ScanError.otherScanRunning) { try s.job().run(request, to: f.appendingPathComponent("y.tif")) }
+        job.cancel()
+        done.wait()
+        let g = try #require(s.abilities.source(.glass))
+        let broken = Source(light: .glass, arguments: g.arguments + ["--read-return-value=SANE_STATUS_IO_ERROR"], resolutions: g.resolutions, left: 0, top: 0,
+                            width: 20, height: 20, perMillimetre: 1, bits: 16, straight: false)
+        #expect(throws: ScanError.connection) { try s.job().run(ScanRequest(source: broken, dpi: 75), to: f.appendingPathComponent("z.tif")) }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: f.path).isEmpty)
+    }
+
+    @Test func endsAScanThatACrashLeftBehind() throws {
+        let f = try folder(), s = try FilmScanner.pretend()
+        defer { try? FileManager.default.removeItem(at: f); s.sane.cleanUp() }
+        let left = s.sane.process(try ScanRequest(source: try slow(s), dpi: 600).arguments() + ["--format=tiff", "--output-file=\(f.path)/x.part"])
+        left.standardError = FileHandle.nullDevice
+        try left.run()
+        let lock = f.appendingPathComponent("lock").path
+        try String(left.processIdentifier).write(toFile: lock, atomically: true, encoding: .utf8)
+        Thread.sleep(forTimeInterval: 0.5)
+        #expect(left.isRunning)
+        let one = try OneAtATime(path: lock)
+        one.done()
+        Thread.sleep(forTimeInterval: 0.3)
+        #expect(!left.isRunning)
+    }
+}

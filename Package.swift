@@ -1,0 +1,15 @@
+// swift-tools-version: 6.0
+import PackageDescription
+
+let package = Package(
+    name: "Stillworks",
+    platforms: [.macOS(.v14)],
+    products: [
+        .executable(name: "stillworks-cli", targets: ["stillworks-cli"]),
+    ],
+    targets: [
+        .target(name: "ScanKit", resources: [.copy("Resources/scanners.json")]),
+        .executableTarget(name: "stillworks-cli", dependencies: ["ScanKit"]),
+        .testTarget(name: "ScanKitTests", dependencies: ["ScanKit"], resources: [.copy("Fixtures")]),
+    ]
+)

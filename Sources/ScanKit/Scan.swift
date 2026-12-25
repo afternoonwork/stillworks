@@ -1,0 +1,196 @@
+import Foundation
+import ImageIO
+
+/// A rectangle on the scanner in mm, from the top left of the whole area.
+public struct Area: Sendable, Equatable, Codable {
+    public var x, y, width, height: Double
+    public init(x: Double, y: Double, width: Double, height: Double) { self.x = x; self.y = y; self.width = width; self.height = height }
+}
+
+public struct ScanRequest: Sendable {
+    public let source: Source
+    public let dpi: Int
+    public let area: Area?  // nil is everything
+    public init(source: Source, dpi: Int, area: Area? = nil) { self.source = source; self.dpi = dpi; self.area = area }
+
+    func arguments() throws -> [String] {
+        guard source.resolutions.contains(dpi) else { throw ScanError.notAvailable("\(dpi) dpi") }
+        let a = area ?? Area(x: 0, y: 0, width: source.width, height: source.height)
+        guard a.x >= 0, a.y >= 0, a.width >= 1, a.height >= 1, a.x + a.width <= source.width + 0.01, a.y + a.height <= source.height + 0.01 else {
+            throw ScanError.notAvailable("this area")
+        }
+        func units(_ mm: Double) -> String { source.perMillimetre == 1 ? String(format: "%.3f", mm) : String(Int((mm * source.perMillimetre).rounded(.down))) }
+        // the driver may reset the resolution when the source changes, so the source's arguments come first
+        return source.arguments + ["--resolution=\(dpi)", "-l", units(source.left + a.x), "-t", units(source.top + a.y), "-x", units(a.width), "-y", units(a.height)]
+    }
+}
+
+/// What is known about a finished scan. Kept beside the file as JSON.
+public struct ScanRecord: Codable, Sendable, Equatable {
+    public let file: String
+    public let scanned: Date
+    public let scanner: String
+    public let driver: String
+    public let light: Source.Light
+    public let arguments: [String]
+    public let dpi: Int
+    public let area: Area
+    public let pixels: [Int]  // width, height
+    public let bits: Int
+    public let straight: Bool
+    public let seconds: Double
+    public var missingLines: Int = 0
+}
+
+/// One scan. Make a new one for each.
+public final class ScanJob: @unchecked Sendable {
+    let sane: Sane, scanner: String
+    var stallSeconds = 180.0  // the lamp warms up and the scanner measures itself without sending anything
+    var cancelSeconds = 60.0
+    private let lock = NSLock()
+    private var wantsCancel = false
+
+    public init(sane: Sane, scanner: String) { self.sane = sane; self.scanner = scanner }
+
+    /// The driver ends the scan properly and sends the carriage home. That can take some seconds.
+    public func cancel() { lock.withLock { wantsCancel = true } }
+    private var cancelled: Bool { lock.withLock { wantsCancel } }
+
+    /// Scans into `file`, a .tif that must not exist yet. Blocks, so call it away from the main thread.
+    @discardableResult
+    public func run(_ request: ScanRequest, to file: URL, progress: @Sendable (Double) -> Void = { _ in }) throws -> ScanRecord {
+        let manager = FileManager.default
+        let part = file.appendingPathExtension("part"), side = file.deletingPathExtension().appendingPathExtension("json")
+        for f in [file, side] where manager.fileExists(atPath: f.path) { throw ScanError.exists(f.lastPathComponent) }
+        let arguments = try request.arguments()
+        try manager.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let one = try OneAtATime()
+        defer { one.done() }
+        defer { try? manager.removeItem(at: part) }
+
+        let started = Date()
+        let said = try scan(arguments + ["--format=tiff", "--progress", "--output-file=\(part.path)"], one, progress)
+        let missing = try lines(said)
+        let (width, height, bits) = try size(of: part)
+        // what really arrived: drivers round, and the 8800F promises 297 mm of film but lights only 250
+        let a = Area(x: request.area?.x ?? 0, y: request.area?.y ?? 0, width: Double(width) / Double(request.dpi) * 25.4, height: Double(height) / Double(request.dpi) * 25.4)
+        let record = ScanRecord(file: file.lastPathComponent, scanned: started, scanner: scanner, driver: sane.driver, light: request.source.light, arguments: arguments,
+                                dpi: request.dpi, area: a, pixels: [width, height], bits: bits, straight: request.source.straight,
+                                seconds: (Date().timeIntervalSince(started) * 10).rounded() / 10, missingLines: missing)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        encoder.dateEncodingStrategy = .iso8601
+        try encoder.encode(record).write(to: side, options: .withoutOverwriting)
+        do { try place(part, file) } catch { try? manager.removeItem(at: side); throw error }
+        progress(1)
+        return record
+    }
+
+    private func scan(_ arguments: [String], _ one: OneAtATime, _ progress: @Sendable (Double) -> Void) throws -> String {
+        if cancelled { throw ScanError.cancelled }
+        let p = sane.process(arguments), errors = Pipe(), said = Collected()
+        p.standardOutput = FileHandle.nullDevice
+        p.standardError = errors
+        let reading = DispatchGroup()
+        reading.enter()
+        try p.run()
+        one.remember(p.processIdentifier)
+        DispatchQueue.global().async {
+            while case let data = errors.fileHandleForReading.availableData, !data.isEmpty { said.add(data) }
+            reading.leave()
+        }
+        var stalled = false
+        while p.isRunning {
+            Thread.sleep(forTimeInterval: 0.1)
+            if let fraction = Self.fraction(said.text) { progress(min(fraction, 0.999)) }
+            stalled = said.quiet > stallSeconds
+            if cancelled || stalled { break }
+        }
+        if p.isRunning { try stop(p) }
+        _ = reading.wait(timeout: .now() + 5)
+        if cancelled { throw ScanError.cancelled }
+        if stalled { throw ScanError.stalled }
+        guard p.terminationReason == .exit, p.terminationStatus == 0 else {
+            let error = ScanError.from(said.text)
+            throw error == .notFound && USB.scanners().contains(where: { $0.driver == sane.driver }) ? .notReady : error
+        }
+        return said.text
+    }
+
+    private func stop(_ p: Process) throws {
+        p.interrupt()  // only once: a second signal would end scanimage in the middle of the scan
+        let end = Date().addingTimeInterval(cancelSeconds)
+        while p.isRunning, Date() < end { Thread.sleep(forTimeInterval: 0.05) }
+        if p.isRunning {
+            kill(p.processIdentifier, SIGKILL)
+            throw ScanError.cancelFailed
+        }
+    }
+
+    static func fraction(_ text: String) -> Double? {
+        guard let at = text.range(of: "Progress: ", options: .backwards), let end = text[at.upperBound...].firstIndex(of: "%") else { return nil }
+        return Double(text[at.upperBound..<end]).map { $0 / 100 }
+    }
+
+    /// Lines the pixma driver reports as missing. A few at the end are normal, more than 1% is a broken scan.
+    private func lines(_ text: String) throws -> Int {
+        guard let m = text.firstMatch(of: /expected \((\d+) lines\) but \d+ received \((\d+) lines\)/), let wanted = Int(m.1), let got = Int(m.2) else { return 0 }
+        if wanted - got > wanted / 100 { throw ScanError.incomplete(got: got, wanted: wanted) }
+        return wanted - got
+    }
+
+    /// Checks that the file holds a whole picture: scanimage writes the size first and the picture afterwards.
+    private func size(of file: URL) throws -> (Int, Int, Int) {
+        guard let source = CGImageSourceCreateWithURL(file as CFURL, nil),
+              let p = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = p[kCGImagePropertyPixelWidth] as? Int, let height = p[kCGImagePropertyPixelHeight] as? Int,
+              let bits = p[kCGImagePropertyDepth] as? Int, width > 0, height > 0 else { throw ScanError.other("no picture arrived") }
+        let channels = (p[kCGImagePropertyColorModel] as? String) == (kCGImagePropertyColorModelGray as String) ? 1 : 3
+        let row = (width * channels * bits + 7) / 8
+        let bytes = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+        if bytes < row * height { throw ScanError.incomplete(got: bytes / row, wanted: height) }
+        return (width, height, bits)
+    }
+}
+
+/// Gives a finished file its name without ever replacing another one.
+func place(_ part: URL, _ file: URL) throws {
+    if renamex_np(part.path, file.path, UInt32(RENAME_EXCL)) == 0 { return }
+    if errno == EEXIST { throw ScanError.exists(file.lastPathComponent) }
+    // some disks, for example exFAT, cannot rename with this promise
+    if FileManager.default.fileExists(atPath: file.path) { throw ScanError.exists(file.lastPathComponent) }
+    try FileManager.default.moveItem(at: part, to: file)
+}
+
+/// Two scans at once would confuse the scanner, also from two copies of the app. The lock ends by itself if the app crashes.
+/// scanimage would then go on alone and block the scanner, so the file also holds its number and the next scan ends it.
+struct OneAtATime {
+    private let file: Int32
+
+    init(path: String = FileManager.default.temporaryDirectory.appendingPathComponent("stillworks.lock").path) throws {
+        file = open(path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
+        guard file >= 0 else { throw ScanError.other("no lock file") }
+        if flock(file, LOCK_EX | LOCK_NB) != 0 { close(file); throw ScanError.otherScanRunning }
+        var bytes = [UInt8](repeating: 0, count: 16)
+        let count = pread(file, &bytes, bytes.count, 0)
+        if count > 0, let left = pid_t(String(decoding: bytes[..<count], as: UTF8.self)), Self.isScan(left) {
+            kill(left, SIGINT)
+            for _ in 0..<600 where Self.isScan(left) { usleep(100_000) }
+            if Self.isScan(left) { kill(left, SIGKILL) }
+        }
+        remember(nil)
+    }
+
+    func remember(_ process: pid_t?) {
+        ftruncate(file, 0)
+        if let process { _ = String(process).withCString { pwrite(file, $0, strlen($0), 0) } }
+    }
+
+    func done() { remember(nil); close(file) }
+
+    /// The number may belong to another program by now.
+    private static func isScan(_ process: pid_t) -> Bool {
+        var path = [CChar](repeating: 0, count: 4096)
+        return proc_pidpath(process, &path, UInt32(path.count)) > 0 && String(decoding: path.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)), as: UTF8.self).hasSuffix("/scanimage")
+    }
+}

@@ -1,0 +1,25 @@
+name: Test
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: macos-15  # Apple silicon
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: sane
+        with:
+          path: vendor/sane
+          key: sane-arm64-${{ hashFiles('Scripts/build_sane.sh', 'Scripts/8800f-infrared.patch') }}
+      - if: steps.sane.outputs.cache-hit != 'true'
+        run: |
+          Scripts/build_sane.sh arm64 > sane.log 2>&1 || { tail -60 sane.log; exit 1; }
+          cp vendor/sane-arm64/scanimage vendor/sane/scanimage
+      - run: vendor/sane/scanimage --version
+      - run: swift test

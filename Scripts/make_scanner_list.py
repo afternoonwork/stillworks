@@ -1,0 +1,96 @@
+"""Turns SANE's own scanner data into the list Stillworks shows and trusts.
+Usage: python3 -I Scripts/make_scanner_list.py <unpacked sane-backends folder>
+Only USB scanners with a known USB number. Nothing here is guessed: what SANE does not call working is 'unsupported'."""
+import json
+import re
+import sys
+from pathlib import Path
+
+DRIVERS = ["pixma", "genesys", "epson2", "epson", "plustek", "avision", "coolscan3", "coolscan2", "pieusb", "hp5590", "gt68xx"]  # best one first
+LEVEL = {"complete": "expected", "good": "expected", "basic": "limited", "minimal": "limited"}
+ORDER = ["tested", "confirmed", "expected", "limited", "unsupported"]
+FILM = re.compile(r"transparen|\btpu\b|\btpa\b|\btma\b|slides?\b|negatives?\b|infrared", re.I)
+NO_FILM = re.compile(r"(uta|tpu|tpa|tma|transparen\w*|film|slides?)[^.;]*not (yet )?support", re.I)
+FILM_NAMES = re.compile(r"opticfilm|coolscan|^ls[ -]|dimage scan|crystalscan|proscan|primefilm|digitdia|powerslide|elite 5400|perfection .*photo\b|perfection (v[1-8]\d\d|4870|4990|4490|3200|2450|2400|1650|1660)|gt-x[79]|expression 1", re.I)
+
+
+def read(folder):
+    for file in sorted(folder.glob("*.desc")):
+        kind = maker = entry = None
+        for line in file.read_text(errors="replace").splitlines():
+            m = re.match(r"\s*:(\w+)\s*(.*)", line)
+            if not m:
+                continue
+            key, rest = m[1], m[2]
+            texts = re.findall(r'"([^"]*)"', rest)
+            value = texts[0] if texts else rest.split(";")[0].strip(" :")
+            if key == "devicetype":
+                kind = value
+            elif key == "mfg":
+                if entry:
+                    yield entry
+                maker, entry = value, None
+            elif key == "model":
+                if entry:
+                    yield entry
+                entry = {"driver": file.stem, "kind": kind, "maker": maker, "model": value, "status": "", "usb": [], "note": "", "interface": ""}
+            elif entry and key in ("status", "interface"):
+                entry[key] = value
+            elif entry and key == "usbid":
+                entry["usb"] = texts
+            elif entry and key == "comment":
+                entry["note"] = re.sub(r"<br>", " ", " ".join(texts))
+        if entry:
+            yield entry
+
+
+def clean(e):
+    name = e["model"]
+    for maker in (e["maker"], "Reflecta"):
+        name = re.sub(rf"^{re.escape(maker)}\s+", "", name, flags=re.I)
+    return re.sub(r"\bPHOTO\b", "Photo", name)
+
+
+def main(source):
+    all_entries = []
+    for e in read(source / "doc/descriptions"):
+        if e["kind"] == "scanner" and "USB" in e["interface"] and len(e["usb"]) == 2 and all(re.fullmatch(r"0x[0-9a-fA-F]{4}", u) for u in e["usb"]):
+            all_entries.append(e)
+    by_usb = {}
+    for e in all_entries:
+        by_usb.setdefault(tuple(int(u, 16) for u in e["usb"]), []).append(e)
+    confirmed = json.loads((Path(__file__).parent / "confirmed.json").read_text())
+    out = []
+    for (vendor, product), entries in sorted(by_usb.items()):
+        def rank(e):
+            level = LEVEL.get(e["status"], "unsupported") if e["driver"] in DRIVERS else "unsupported"
+            return ORDER.index(level), DRIVERS.index(e["driver"]) if e["driver"] in DRIVERS else 99
+        best = min(entries, key=rank)
+        level = ORDER[rank(best)[0]]
+        same = [e for e in entries if rank(e)[0] == rank(best)[0]]
+        names = list(dict.fromkeys(f"{e['maker']} {clean(e)}" for e in same))
+        text = " ".join(e["note"] for e in same)
+        reason = ""
+        if level == "unsupported":
+            if any("damage" in e["note"].lower() for e in entries):
+                reason = "damage"
+            elif best["driver"] not in DRIVERS and best["status"] in LEVEL:
+                reason = "noDriver"
+            else:
+                reason = "untested" if any(e["status"] == "untested" for e in entries) else "unsupported"
+        film = bool((FILM.search(text) and not NO_FILM.search(text)) or any(FILM_NAMES.search(clean(e)) for e in same))
+        item = {"vendor": vendor, "product": product, "names": names, "driver": best["driver"] if level != "unsupported" else "", "level": level,
+                "reason": reason, "film": film, "note": best["note"]}
+        seen = confirmed.get(f"{vendor:04x}:{product:04x}")
+        if seen:
+            assert level != "unsupported", f"{names} is confirmed, but SANE does not support it"
+            item.update(seen)
+        out.append(item)
+    target = Path(__file__).parent.parent / "Sources/ScanKit/Resources/scanners.json"
+    target.write_text("[\n" + ",\n".join(json.dumps(i, ensure_ascii=False) for i in out) + "\n]\n")
+    for level in ORDER:
+        some = [i for i in out if i["level"] == level]
+        print(f"{level:12} {len(some):5}   with film {sum(i['film'] for i in some)}")
+
+
+main(Path(sys.argv[1]))

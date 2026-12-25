@@ -1,0 +1,55 @@
+import Foundation
+
+/// What a scanner can do in one way of scanning, in our words, with the driver's own words kept for the command.
+public struct Source: Sendable, Equatable, Codable {
+    public enum Light: String, Sendable, Codable { case glass, film, infrared }
+
+    public let light: Light
+    public let arguments: [String]  // source, mode, depth and a straight brightness curve, in the order the driver needs
+    public let resolutions: [Int]
+    public let left: Double, top: Double  // mm, where the area begins
+    public let width: Double, height: Double  // mm
+    public let perMillimetre: Double  // the driver's units in one mm: 1, or dots for drivers that count in dots
+    public let bits: Int  // 8 or 16, what we ask for; the file has the last word
+    public let straight: Bool  // true if the driver is known to deliver light without a brightness curve
+
+    /// The smallest resolution that is at least this fine, or the finest there is.
+    public func resolution(atLeast dpi: Int) -> Int { resolutions.first { $0 >= dpi } ?? resolutions.last ?? dpi }
+}
+
+public struct Abilities: Sendable, Equatable, Codable {
+    public let sources: [Source]
+    public func source(_ light: Source.Light) -> Source? { sources.first { $0.light == light } }
+}
+
+/// The words the drivers use. Each rule comes from the driver's source code (SANE 1.4.0), not from a real scanner,
+/// except pixma, which was tried on the 8800F.
+enum Words {
+    static let filmOnly: Set<String> = ["coolscan2", "coolscan3", "pieusb"]
+
+    /// Several names for film, the plainest first: positive film is never turned into a picture by the driver.
+    static let film = ["Transparency Unit", "Transparency Adapter", "Transparency", "TMA Slides"]
+    static let infraredSource = ["Transparency Adapter Infrared"]
+    static let glass = ["Flatbed", "Normal"]
+    static let colour = ["48 bits color", "Color (48 bits)", "Color"]
+
+    /// Settings that keep the driver from changing brightness or colours.
+    static func untouched(_ options: [Option]) -> (arguments: [String], straight: Bool) {
+        var out: [String] = [], straight = false
+        func set(_ name: String, _ value: String) { out.append("--\(name)=\(value)") }
+        if let gamma = options["gamma-correction"]?.words {
+            if let one = gamma.first(where: { $0.contains("Gamma=1.0") }) ?? gamma.first(where: { $0 == "User defined" }) {
+                set("gamma-correction", one)
+                straight = true
+            }
+        }
+        if options["color-correction"]?.words.contains("None") == true { set("color-correction", "None") }
+        if options["film-type"]?.words.contains("Positive Film") == true { set("film-type", "Positive Film") }
+        if case .range(let r, _)? = options["gamma-value"]?.values, r.contains(1) {
+            set("gamma-value", "1")
+            straight = true
+        }
+        for name in ["negative", "invert", "srgb", "clean-image"] where options[name]?.values == .flag { set(name, "no") }
+        return (out, straight)
+    }
+}

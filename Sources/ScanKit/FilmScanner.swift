@@ -1,0 +1,33 @@
+import Foundation
+
+/// A scanner that is plugged in and may be used.
+public struct FilmScanner: Sendable {
+    public let known: KnownScanner
+    public let sane: Sane
+    public let abilities: Abilities
+    public var name: String { known.names[0] }
+
+    /// Finds the best supported scanner that is plugged in and asks what it can do. Takes a few seconds.
+    public static func connect() throws -> FilmScanner {
+        guard let known = USB.scanners().first else { throw ScanError.notFound }
+        return try connect(known)
+    }
+
+    public static func connect(_ known: KnownScanner) throws -> FilmScanner {
+        guard known.level != .unsupported else { throw ScanError.unsupported(known.names[0], known.reason) }
+        let sane = try Sane(driver: known.driver, usb: USBNumber(vendor: known.vendor, product: known.product))
+        do { return FilmScanner(known: known, sane: sane, abilities: try sane.abilities()) } catch {
+            sane.cleanUp()
+            throw error as? ScanError == .notFound ? ScanError.notReady : error  // macOS sees it, the driver does not yet
+        }
+    }
+
+    /// SANE's pretend scanner, for tests and for trying the app without hardware.
+    public static func pretend(folder: URL? = nil) throws -> FilmScanner {
+        let known = KnownScanner(vendor: 0, product: 0, names: ["Pretend scanner"], driver: "test", level: .limited, reason: .none, film: false, note: "")
+        let sane = try Sane(driver: "test", folder: folder)
+        return FilmScanner(known: known, sane: sane, abilities: try sane.abilities())
+    }
+
+    public func job() -> ScanJob { ScanJob(sane: sane, scanner: name) }
+}
