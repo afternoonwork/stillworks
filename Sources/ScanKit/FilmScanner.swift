@@ -15,6 +15,7 @@ public struct FilmScanner: Sendable {
 
     public static func connect(_ known: KnownScanner) throws -> FilmScanner {
         guard known.level != .unsupported else { throw ScanError.unsupported(known.names[0], known.reason) }
+        try OneAtATime().done()  // refuses while a scan runs, and ends one that a crash left behind
         let sane = try Sane(driver: known.driver, usb: USBNumber(vendor: known.vendor, product: known.product))
         do { return FilmScanner(known: known, sane: sane, abilities: try sane.abilities()) } catch {
             sane.cleanUp()

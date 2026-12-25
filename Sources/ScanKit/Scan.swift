@@ -88,33 +88,33 @@ public final class ScanJob: @unchecked Sendable {
 
     private func scan(_ arguments: [String], _ one: OneAtATime, _ progress: @Sendable (Double) -> Void) throws -> String {
         if cancelled { throw ScanError.cancelled }
-        let p = sane.process(arguments), errors = Pipe(), said = Collected()
+        // A file and no pipe: if the app dies, a closed pipe counts as Ctrl+C for scanimage, and the next real one
+        // then cuts the scan off so hard that the 8800F had to be switched off and on.
+        let log = sane.configuration.appendingPathComponent("log.txt")
+        FileManager.default.createFile(atPath: log.path, contents: nil)
+        let p = sane.process(arguments)
         p.standardOutput = FileHandle.nullDevice
-        p.standardError = errors
-        let reading = DispatchGroup()
-        reading.enter()
+        p.standardError = try FileHandle(forWritingTo: log)
+        func said() -> String { String(decoding: (try? Data(contentsOf: log)) ?? Data(), as: UTF8.self) }
         try p.run()
         one.remember(p.processIdentifier)
-        DispatchQueue.global().async {
-            while case let data = errors.fileHandleForReading.availableData, !data.isEmpty { said.add(data) }
-            reading.leave()
-        }
-        var stalled = false
+        var stalled = false, before = 0, news = Date()
         while p.isRunning {
             Thread.sleep(forTimeInterval: 0.1)
-            if let fraction = Self.fraction(said.text) { progress(min(fraction, 0.999)) }
-            stalled = said.quiet > stallSeconds
+            let text = said()
+            if text.utf8.count != before { before = text.utf8.count; news = Date() }
+            if let fraction = Self.fraction(text) { progress(min(fraction, 0.999)) }
+            stalled = -news.timeIntervalSinceNow > stallSeconds
             if cancelled || stalled { break }
         }
         if p.isRunning { try stop(p) }
-        _ = reading.wait(timeout: .now() + 5)
         if cancelled { throw ScanError.cancelled }
         if stalled { throw ScanError.stalled }
         guard p.terminationReason == .exit, p.terminationStatus == 0 else {
-            let error = ScanError.from(said.text)
+            let error = ScanError.from(said())
             throw error == .notFound && USB.scanners().contains(where: { $0.driver == sane.driver }) ? .notReady : error
         }
-        return said.text
+        return said()
     }
 
     private func stop(_ p: Process) throws {
