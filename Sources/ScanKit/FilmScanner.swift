@@ -25,7 +25,7 @@ public struct FilmScanner: Sendable {
 
     /// SANE's pretend scanner, for tests and for trying the app without hardware.
     public static func pretend(folder: URL? = nil) throws -> FilmScanner {
-        let known = KnownScanner(vendor: 0, product: 0, names: ["Pretend scanner"], driver: "test", level: .limited, reason: .none, film: false, note: "")
+        let known = KnownScanner(vendor: 0, product: 0, names: ["Pretend scanner"], driver: "test", level: .limited, reason: .none, film: false)
         let sane = try Sane(driver: "test", folder: folder)
         return FilmScanner(known: known, sane: sane, abilities: try sane.abilities())
     }

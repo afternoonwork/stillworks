@@ -3,7 +3,7 @@
 Film scanning app for the Mac, for people with old scanners. The maintainer owns a CanoScan 8800F and no other scanner: everything else can only be checked by volunteers.
 
 - `ScanKit` drives scanners, `FilmKit` (to come) works on pictures, the app (to come) shows them. FilmKit knows no scanner.
-- No outside Swift libraries. SANE stays a separate program.
+- No outside Swift libraries. SANE stays a separate program, never linked, and no code or text is copied from it (GPL).
 - Never start a scanner that `scanners.json` calls unsupported. Never call a scanner tested without a real test.
 - Nothing measured on the 8800F may be a fixed number in the code.
 - Raw scans are never changed or overwritten.

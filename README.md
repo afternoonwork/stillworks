@@ -23,4 +23,6 @@ Not supported, although common: Epson Perfection V500, V550 and V600.
 
 ## Rights
 
-The code can be read here, but it has no open licence yet: all rights reserved. Please do not send code for now; reports are welcome. The scanner drivers are SANE 1.4.0 (GPL), run as a separate program. `Scripts/build_sane.sh` fetches their source, and `Scripts/8800f-infrared.patch` is the only change to them.
+The code of Stillworks can be read here, but it has no open licence yet: all rights reserved. Please do not send code for now; reports are welcome.
+
+This does not cover SANE. The scanner drivers are SANE 1.4.0, under the GNU General Public License version 2 (some parts also allow later versions), run as a separate program. `Scripts/build_sane.sh` fetches their complete source and builds it. `Scripts/8800f-infrared.patch` is our only change to them and is under the same licence.
