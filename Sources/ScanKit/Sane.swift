@@ -132,8 +132,6 @@ extension Source {
 final class Collected: @unchecked Sendable {
     private let lock = NSLock()
     private var data = Data()
-    private var last = Date()
-    func add(_ more: Data) { lock.withLock { data.append(more); last = Date() } }
+    func add(_ more: Data) { lock.withLock { data.append(more) } }
     var text: String { lock.withLock { String(decoding: data, as: UTF8.self) } }
-    var quiet: Double { lock.withLock { -last.timeIntervalSinceNow } }
 }

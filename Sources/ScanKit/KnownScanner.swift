@@ -25,7 +25,6 @@ public struct KnownScanner: Codable, Sendable, Equatable {
     public let level: Level
     public let reason: Reason
     public let film: Bool  // SANE's data mention film; the driver has the last word
-    public let note: String
 
     public static let all: [KnownScanner] = {
         let file = Files.resource("scanners", "json")

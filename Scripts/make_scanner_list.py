@@ -1,6 +1,7 @@
 """Turns SANE's own scanner data into the list Stillworks shows and trusts.
 Usage: python3 -I Scripts/make_scanner_list.py <unpacked sane-backends folder>
-Only USB scanners with a known USB number. Nothing here is guessed: what SANE does not call working is 'unsupported'."""
+Only USB scanners with a known USB number. Nothing here is guessed: what SANE does not call working is 'unsupported'.
+Only facts are taken over. SANE's comments are read, but not copied: they are text under the GPL."""
 import json
 import re
 import sys
@@ -80,7 +81,7 @@ def main(source):
                 reason = "untested" if any(e["status"] == "untested" for e in entries) else "unsupported"
         film = bool((FILM.search(text) and not NO_FILM.search(text)) or any(FILM_NAMES.search(clean(e)) for e in same))
         item = {"vendor": vendor, "product": product, "names": names, "driver": best["driver"] if level != "unsupported" else "", "level": level,
-                "reason": reason, "film": film, "note": best["note"]}
+                "reason": reason, "film": film}
         seen = confirmed.get(f"{vendor:04x}:{product:04x}")
         if seen:
             assert level != "unsupported", f"{names} is confirmed, but SANE does not support it"
