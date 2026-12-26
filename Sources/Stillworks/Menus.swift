@@ -1,0 +1,49 @@
+import RollKit
+import SwiftUI
+
+struct Menus: Commands {
+    let desk: Desk
+    private var bench: Workbench { desk.bench }
+    private var idle: Bool { bench.roll != nil && bench.activity == nil }
+    private var hasPicture: Bool { desk.mode == .pictures && desk.selected != nil }
+
+    var body: some Commands {
+        CommandGroup(replacing: .newItem) {
+            Button("Start Over") { desk.newRoll() }.keyboardShortcut("n").disabled(bench.activity != nil)
+        }
+        CommandGroup(replacing: .importExport) {
+            Button("Export…") { desk.exporting = true }.keyboardShortcut("e").disabled(!idle || desk.mode != .pictures || desk.shown.isEmpty)
+        }
+        CommandGroup(before: .sidebar) {
+            Button("Film") { desk.show(.film) }.keyboardShortcut("1").disabled(bench.roll == nil)
+            Button("Pictures") { desk.show(.pictures) }.keyboardShortcut("2").disabled(bench.roll == nil)
+            Button(desk.zoomed ? "Fit to Window" : "Actual Size") { desk.zoomed.toggle() }.keyboardShortcut("0").disabled(!hasPicture || desk.cropping)
+            Divider()
+        }
+        CommandGroup(replacing: .help) {
+            Button("Licences") { if let folder = Bundle.main.resourceURL { NSWorkspace.shared.open(folder.appendingPathComponent("sane/licences")) } }
+        }
+        CommandMenu("Scan") {
+            Button("Preview") { Task { await bench.preview() } }.keyboardShortcut("r").disabled(!idle || bench.device == nil)
+            Button("Scan Pictures") { Task { await desk.scan() } }.keyboardShortcut(.return).disabled(!idle || bench.device == nil || bench.toScan.isEmpty)
+            Button("Stop") { bench.stop() }.keyboardShortcut(".").disabled(bench.activity == nil)
+            Divider()
+            Button("Add Frame") { desk.addFrame() }.keyboardShortcut("f", modifiers: [.command, .option]).disabled(!idle || desk.mode != .film || bench.previewScan == nil)
+            Button("Remove Frame") { desk.removeFrame() }.disabled(!idle || desk.mode != .film || desk.selected == nil)
+            Divider()
+            Button("Connect Scanner") { Task { await bench.connect() } }.disabled(bench.activity != nil || bench.device != nil)
+        }
+        CommandMenu("Picture") {
+            Group {
+                Button("Turn Left") { desk.turn(-1) }.keyboardShortcut("l")
+                Button("Turn Right") { desk.turn(1) }.keyboardShortcut("r", modifiers: [.command, .shift])
+                Button("Mirror") { desk.mirror() }
+                Button("Crop") { desk.cropping.toggle() }.keyboardShortcut("k")
+                Button("Pick Grey") { desk.pointing = .neutral }.keyboardShortcut("g")
+                Divider()
+                Button("Apply to All Pictures") { desk.useForAll() }
+                Button("Reset Picture") { desk.startOver() }
+            }.disabled(!hasPicture)
+        }
+    }
+}

@@ -15,6 +15,14 @@ func folder() throws -> URL {
 let hasSane = FileManager.default.isExecutableFile(atPath: Files.sane.appendingPathComponent("scanimage").path)
 
 @Suite struct ScannerList {
+    @Test func theBestScannerForFilmComesFirst() {
+        func one(_ name: String, _ level: Level, film: Bool) -> KnownScanner {
+            KnownScanner(vendor: 1, product: 1, names: [name], driver: "", level: level, reason: .none, film: film)
+        }
+        let all = [one("old", .unsupported, film: true), one("office", .tested, film: false), one("film", .limited, film: true), one("better film", .expected, film: true)]
+        #expect(all.sorted(by: KnownScanner.better).map { $0.names[0] } == ["better film", "film", "office", "old"])
+    }
+
     @Test func knowsTheImportantModels() {
         func find(_ v: UInt16, _ p: UInt16) -> KnownScanner? { .find(USBNumber(vendor: v, product: p)) }
         #expect(find(0x04a9, 0x1901)?.level == .tested)
@@ -75,6 +83,88 @@ let hasSane = FileManager.default.isExecutableFile(atPath: Files.sane.appendingP
         let s = try #require(Source(light: .film, arguments: [], options: o, bits: 16, straight: false))
         #expect(abs(s.width - 22.68) < 0.01 && abs(s.height - 34.55) < 0.01)
         #expect(try ScanRequest(source: s, dpi: 1450, area: Area(x: 1, y: 0, width: 10, height: 10)).arguments().suffix(8) == ["-l", "114", "-t", "0", "-x", "1141", "-y", "1141"])
+    }
+}
+
+/// Texts written from the drivers' source code (SANE 1.4.0), not taken from real scanners.
+@Suite struct OtherDrivers {
+    let area = """
+        -l 0..36mm [0]
+        -t 0..24mm [0]
+        -x 0..36mm [36]
+        -y 0..24mm [24]
+    """
+
+    private func ask(_ driver: String, _ text: @escaping ([String]) -> String) throws -> Abilities {
+        try Sane.abilities(driver) { Option.parse(text($0)) }
+    }
+
+    @Test func plustekFilmScannerWithInfrared() throws {
+        let a = try ask("genesys") { _ in """
+            --mode Color|Gray [Gray]
+            --source Transparency Adapter|Transparency Adapter Infrared [Transparency Adapter]
+            --depth 16 [16]
+            --resolution 7200|3600|1800|900dpi [900]
+        \(area)
+        """ }
+        let film = try #require(a.source(.film)), infrared = try #require(a.source(.infrared))
+        #expect(a.source(.glass) == nil)
+        #expect(film.arguments == ["--source=Transparency Adapter", "--mode=Color", "--depth=16"])
+        #expect(infrared.arguments.first == "--source=Transparency Adapter Infrared")
+        #expect(film.resolutions == [900, 1800, 3600, 7200] && film.bits == 16 && film.width == 36)
+    }
+
+    @Test func epsonFlatbedShowsTheDepthOnlyInColour() throws {
+        let a = try ask("epson2") { set in """
+            --mode Lineart|Gray|Color [Lineart]
+            --depth 8|16 [8]\(set.contains("--mode=Color") ? "" : " [inactive]")
+            --gamma-correction User defined (Gamma=1.0)|User defined (Gamma=1.8) [User defined (Gamma=1.8)] [advanced]
+            --color-correction None|Built in CCT profile|User defined CCT profile [None] [advanced]
+            --source Flatbed|Transparency Unit|TPU8x10 [Flatbed]
+            --film-type Positive Film|Negative Film|Positive Slide|Negative Slide [Positive Film]\(set.contains("--source=Flatbed") ? " [inactive]" : "")
+            --focus-position 0..254 [64] [advanced]
+            --resolution 300|600|1200|2400|3200|4800|6400dpi [300]
+        \(area)
+        """ }
+        let film = try #require(a.source(.film))
+        #expect(film.arguments == ["--source=Transparency Unit", "--mode=Color", "--depth=16", "--gamma-correction=User defined (Gamma=1.0)",
+                                   "--color-correction=None", "--film-type=Positive Film"])
+        #expect(film.bits == 16 && film.straight)
+        #expect(a.source(.infrared) == nil)
+        #expect(a.source(.glass)?.arguments.contains("--film-type=Positive Film") == false)
+    }
+
+    @Test func nikonFilmScannerFocuses() throws {
+        let a = try ask("coolscan3") { _ in """
+            --negative[=(yes|no)] [no]
+            --infrared[=(yes|no)] [no] [inactive]
+            --depth 8|14 [8]
+            --resolution 4000|2000|1333|1000dpi [4000]
+            -l 0..3945pel (in steps of 1) [0]
+            -t 0..5958pel (in steps of 1) [0]
+            -x 0..3945pel (in steps of 1) [3945]
+            -y 0..5958pel (in steps of 1) [5958]
+            --focus-on-centre[=(yes|no)] [yes]
+            --autofocus[=(yes|no)] [no]
+        """ }
+        let film = try #require(a.source(.film))
+        #expect(film.arguments == ["--depth=14", "--focus-on-centre=yes", "--autofocus=yes", "--negative=no"])
+        #expect(film.bits == 16 && abs(film.height - 37.83) < 0.01)
+    }
+
+    @Test func reflectaReachesItsFinestResolution() throws {
+        for (finest, wanted) in [(3600, [75, 150, 225, 300, 450, 600, 900, 1200, 1800, 3600]), (5000, [625, 1250, 2500, 5000])] {
+            let a = try ask("pieusb") { _ in """
+                --mode Lineart|Halftone|Gray|Color|RGBI [Color]
+                --depth 1|8|16 [8]
+                --resolution 25..\(finest)dpi (in steps of 1) [300]
+                --clean-image[=(yes|no)] [no]
+            \(area)
+            """ }
+            let film = try #require(a.source(.film))
+            #expect(film.resolutions == wanted)
+            #expect(film.arguments == ["--mode=Color", "--depth=16", "--clean-image=no"])
+        }
     }
 }
 

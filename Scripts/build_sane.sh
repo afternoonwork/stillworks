@@ -56,6 +56,10 @@ mkdir -p "$OUT" "$ROOT/vendor/sane/conf"
 cp frontend/scanimage "$OUT/scanimage"
 # the drivers' own settings; the app writes dll.conf itself, with only the driver it needs
 for d in $DRIVERS; do if [ -f "backend/$d.conf" ]; then cp "backend/$d.conf" "$ROOT/vendor/sane/conf/"; fi; done
+# these texts travel with every copy of the program
+L="$ROOT/vendor/sane/licences"; mkdir -p "$L"
+cp LICENSE "$L/SANE.txt"; cp COPYING "$L/GNU General Public License 2.txt"
+cp "$WORK/libusb/COPYING" "$L/libusb.txt"; cp "$WORK/jpeg/README" "$L/Independent JPEG Group.txt"
 if otool -L "$OUT/scanimage" | tail -n +2 | grep -vE '^[[:space:]]*/(usr/lib|System)/'; then
   echo "scanimage links a library outside macOS" >&2; exit 1
 fi

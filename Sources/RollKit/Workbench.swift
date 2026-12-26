@@ -1,0 +1,480 @@
+import CoreGraphics
+import FilmKit
+import Foundation
+import Observation
+import ScanKit
+
+/// Runs something long away from the main thread.
+func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async throws -> T {
+    try await withCheckedThrowingContinuation { next in
+        DispatchQueue.global(qos: .userInitiated).async { next.resume(with: Result(catching: work)) }
+    }
+}
+
+/// The open roll, the scanner, and everything that can be done with them. The window only shows it.
+@MainActor @Observable public final class Workbench {
+    public enum ScannerState {
+        case missing
+        case connecting(String)
+        case ready(any ScanDevice)
+        case failed(ScanError)
+    }
+    public struct Activity: Equatable {
+        public enum Step: Equatable { case preview, picture, infrared, dust, export }
+        public var step: Step, number = 1, count = 1, progress: Double? = nil, stopping = false
+        public var ends: Date?  // about when all is done, known after the first picture
+    }
+
+    public private(set) var scanner = ScannerState.missing
+    public private(set) var folder: RollFolder?
+    public private(set) var roll: RollDocument?
+    public private(set) var activity: Activity?
+    public var problem: (any Error)?  // what went wrong last, until the user has read it
+
+    public private(set) var strip: Strip.ID? { didSet { if strip != oldValue { (previewScan, previewImage, measured) = (nil, nil, nil) } } }
+    public private(set) var previewScan: FilmPreview?
+    public private(set) var previewImage: CGImage?
+    /// Small pictures of the frames, from the preview until they are scanned.
+    public private(set) var images: [Picture.ID: CGImage] = [:]
+    @ObservationIgnored private let darkroom = Darkroom()
+    public weak var undo: UndoManager?
+
+    @ObservationIgnored private var task: (any ScanTask)?
+    @ObservationIgnored private var stopped = false
+    @ObservationIgnored private var measured: (frames: [Frame], colours: Roll)?  // of the current strip, until a frame moves
+    @ObservationIgnored private var saving: Task<Void, Never>?
+    @ObservationIgnored private var drawing: [Picture.ID: Task<Void, Never>] = [:]
+
+    public init(device: (any ScanDevice)? = nil) { if let device { scanner = .ready(device) } }
+
+    // MARK: Scanner
+
+    public var device: (any ScanDevice)? { if case .ready(let d) = scanner { d } else { nil } }
+    private var filmSource: Source? { device?.abilities.source(.film) }
+    public var resolutions: [Int] { (filmSource?.resolutions ?? [300, 600, 1200, 2400]).filter { $0 >= 300 } }
+    public var findsDust: Bool { device?.abilities.source(.infrared) != nil }
+
+    /// Connects whenever a scanner is plugged in, as long as this runs.
+    public func watchScanners() async {
+        for await _ in USB.changes() {
+            while activity != nil {  // a scan that loses its scanner ends first
+                guard (try? await Task.sleep(for: .seconds(0.5))) != nil else { return }
+            }
+            let found = USB.scanners().first
+            if let now = device as? FilmScanner {
+                if now.known == found { continue }
+                now.sane.cleanUp()
+            }
+            guard found != nil else { scanner = .missing; continue }
+            await connect()
+        }
+    }
+
+    public func connect() async {
+        if case .connecting = scanner { return }
+        guard activity == nil else { return }
+        guard let known = USB.scanners().first else { scanner = .missing; return }
+        scanner = .connecting(known.names[0])
+        do {
+            let found = try await answer(of: known)
+            guard found.abilities.source(.film) != nil else {
+                found.sane.cleanUp()
+                throw ScanError.notAvailable("film")
+            }
+            scanner = .ready(found)
+        } catch { scanner = .failed(error as? ScanError ?? .other("\(error)")) }
+    }
+
+    /// A scanner that was just switched on needs some seconds before it answers.
+    private func answer(of known: KnownScanner) async throws -> FilmScanner {
+        for _ in 0..<3 {
+            do { return try await offMain { try FilmScanner.connect(known) } } catch ScanError.notReady { try await Task.sleep(for: .seconds(4)) }
+        }
+        return try await offMain { try FilmScanner.connect(known) }
+    }
+
+    // MARK: Rolls
+
+    public func create(_ url: URL, kind: FilmKind) throws {
+        let dpi = resolutions.last { $0 <= 2400 } ?? resolutions.last ?? 2400
+        try open(RollFolder.create(url, RollDocument(kind: kind, dpi: dpi)))
+    }
+
+    /// Opens the scans that a crash left in the working folder, or an empty roll. Everything in this folder belongs to Stillworks.
+    /// discard: what to do with a roll that cannot be read, because it may still hold somebody's scans.
+    public func begin(in place: URL, discard: (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }) throws {
+        let there = RollFolder.all(in: place).map { (folder: $0, roll: try? $0.load()) }
+        if let left = there.first(where: { $0.roll?.pictures.contains { $0.scan != nil } == true }) { return try open(left.folder) }
+        let unreadable = there.filter { $0.roll == nil }
+        try unreadable.forEach { try discard($0.folder.url) }
+        try newRoll(in: place, like: there.lazy.compactMap(\.roll).first)
+        if !unreadable.isEmpty { problem = CocoaError(.fileReadCorruptFile) }
+    }
+
+    /// Deletes all scans in the working folder and opens an empty roll with the same settings.
+    public func newRoll(in place: URL, like last: RollDocument? = nil) throws {
+        guard activity == nil else { throw ScanError.otherScanRunning }
+        let old = RollFolder.all(in: place), last = last ?? roll
+        // a new folder each time, because small copies of the scans are remembered by the place of their files
+        let new = try RollFolder.create(place.appendingPathComponent(UUID().uuidString),
+                                        RollDocument(kind: last?.kind ?? .colour, dpi: last?.dpi ?? 2400, dust: last?.dust ?? true))
+        var place = place, noBackup = URLResourceValues()
+        noBackup.isExcludedFromBackup = true
+        try? place.setResourceValues(noBackup)
+        try open(new)
+        try old.forEach { try FileManager.default.removeItem(at: $0.url) }
+    }
+
+    /// Scanned pictures that would be lost with the roll.
+    public var unsaved: [Picture] { roll?.pictures.filter(\.isUnsaved) ?? [] }
+
+    public func open(_ new: RollFolder) throws {
+        guard activity == nil else { throw ScanError.otherScanRunning }
+        let document = try new.load()
+        close()
+        (folder, roll) = (new, document)
+        strip = document.strips.last?.id
+        for p in document.pictures { draw(p.id) }
+        Task { await showStrip() }
+    }
+
+    /// Writes what is still unsaved and closes the roll.
+    public func close() {
+        saveNow()
+        drawing.values.forEach { $0.cancel() }
+        (folder, roll, strip, images, drawing) = (nil, nil, nil, [:], [:])
+        undo?.removeAllActions(withTarget: self)
+    }
+
+    private func saveSoon() {
+        saving?.cancel()
+        saving = Task { [weak self] in
+            guard (try? await Task.sleep(for: .seconds(0.5))) != nil else { return }
+            self?.saveNow()
+        }
+    }
+
+    public func saveNow() {
+        saving?.cancel()
+        guard let folder, let roll else { return }
+        do { try folder.save(roll) } catch { problem = error }
+    }
+
+    /// Settings for the next scans.
+    public func set<V>(_ key: WritableKeyPath<RollDocument, V>, _ value: V) {
+        roll?[keyPath: key] = value
+        saveSoon()
+    }
+
+    /// The kind of film decides how a scan is read, so it can change only while nothing is scanned.
+    public var canChangeKind: Bool { activity == nil && roll?.pictures.allSatisfy { $0.scan == nil } == true }
+
+    public func setKind(_ kind: FilmKind) async {
+        guard canChangeKind, roll?.kind != kind else { return }
+        set(\.kind, kind)
+        guard let s = currentStrip else { return }
+        await busy(.preview) { try await showNewStrip(s.preview, dpi: s.dpi, known: nil) }
+    }
+
+    // MARK: Film view
+
+    public var currentStrip: Strip? { roll?.strips.first { $0.id == strip } }
+    private var stripIndex: Int? { roll?.strips.firstIndex { $0.id == strip } }
+
+    public func choose(_ id: Strip.ID) async {
+        strip = id
+        await showStrip()
+    }
+
+    /// Reads the preview of the chosen strip again, for its picture and for the frames that are not scanned yet.
+    private func showStrip() async {
+        guard let folder, let roll, let s = currentStrip, previewScan == nil else { return }
+        let url = folder.file(s.preview), kind = roll.kind
+        do {
+            let (scan, image) = try await offMain {
+                let raw = try RawScan.read(url).scan
+                return (FilmPreview(raw, dpi: s.dpi, kind: kind, empty: s.empty), try raw.onLightTable().image())
+            }
+            guard strip == s.id else { return }
+            (previewScan, previewImage) = (scan, image)
+            redrawStrip()
+        } catch { problem = error }
+    }
+
+    private func redrawStrip() { for p in currentStrip?.pictures ?? [] { draw(p.id) } }
+
+    /// The colours of the strip, measured on all its pictures.
+    private func colours() -> Roll? {
+        guard let s = currentStrip, let kind = roll?.kind, let previewScan, kind == .slide || s.base != nil else { return nil }
+        let frames = s.pictures.map(\.frame), plain = Roll(kind: kind, empty: s.empty, base: s.base ?? s.empty)
+        if let measured, measured.frames == frames, measured.colours.base == plain.base { return measured.colours }
+        let found = plain.measured(frames.map(previewScan.part))
+        measured = (frames, found)
+        return found
+    }
+
+    /// Looks for the pictures again, in this format or in any. Scanned ones stay.
+    public func findFrames(_ format: FilmFormat?) {
+        set(\.format, format)
+        guard let i = stripIndex, let previewScan, let kind = roll?.kind, let s = currentStrip else { return }
+        if s.base == nil && kind != .slide { return }
+        let found = previewScan.frames(Roll(kind: kind, empty: s.empty, base: s.base ?? s.empty), wanted: format)
+        let kept = s.pictures.filter { $0.scan != nil }
+        func isKept(_ f: Frame) -> Bool { kept.contains { abs($0.frame.x - f.x) < f.width / 2 && abs($0.frame.y - f.y) < f.height / 2 } }
+        roll?.strips[i].pictures = (kept + found.frames.filter { !isKept($0) }.map(Picture.init(frame:))).sorted { ($0.frame.x, $0.frame.y) < ($1.frame.x, $1.frame.y) }
+        roll?.strips[i].format = found.format
+        roll?.strips[i].hidden = found.hidden
+        undo?.removeAllActions(withTarget: self)
+        redrawStrip()
+        saveSoon()
+    }
+
+    /// Clear film at a place in mm that the user points at.
+    public func pickClearFilm(x: Double, y: Double) {
+        guard let i = stripIndex, let previewScan else { return }
+        do {
+            roll?.strips[i].base = try previewScan.clearFilm(x: x, y: y)
+            findFrames(roll?.format)
+        } catch { problem = error }
+    }
+
+    // MARK: Scanning
+
+    public func stop() {
+        stopped = true
+        activity?.stopping = true
+        task?.cancel()
+    }
+
+    private func scan(_ source: Source, _ dpi: Int, _ area: Area?, to file: URL) async throws -> ScanRecord {
+        guard let device else { throw ScanError.notFound }
+        let job = device.task()
+        task = job
+        defer { task = nil }
+        return try await offMain {
+            try job.run(ScanRequest(source: source, dpi: dpi, area: area), to: file) { part in
+                Task { @MainActor [weak self] in self?.activity?.progress = part }
+            }
+        }
+    }
+
+    /// Runs one long job at a time and turns its errors into a message. Stopping is not an error.
+    private func busy(_ first: Activity.Step, _ work: () async throws -> Void) async {
+        guard activity == nil else { return }
+        (activity, stopped, problem) = (Activity(step: first), false, nil)
+        let awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled], reason: "Scanning")  // sleep would cut the scanner off
+        defer { ProcessInfo.processInfo.endActivity(awake) }
+        do { try await work() } catch ScanError.cancelled {} catch is CancellationError {} catch { problem = error }
+        activity = nil
+        saveNow()
+    }
+
+    /// Scans the whole film area quickly and finds the pictures.
+    public func preview() async {
+        await busy(.preview) {
+            guard let folder else { return }
+            guard let source = filmSource else { throw ScanError.notFound }
+            let name = folder.freeName("preview-") + ".tif", dpi = source.resolution(atLeast: 300)
+            _ = try await scan(source, dpi, nil, to: folder.file(name))
+            activity?.progress = nil
+            try await showNewStrip(name, dpi: Double(dpi), known: roll?.strips.last?.base)  // the same film, perhaps with more of it in view
+        }
+    }
+
+    /// Reads a preview as a new strip and finds its pictures.
+    private func showNewStrip(_ name: String, dpi: Double, known: [Float]?) async throws {
+        guard let folder, let kind = roll?.kind else { return }
+        let (found, image, base) = try await offMain {
+            let raw = try RawScan.read(folder.file(name)).scan, found = FilmPreview(raw, dpi: dpi, kind: kind)
+            return (found, try raw.onLightTable().image(), Self.base(found, kind, known: known))
+        }
+        let new = Strip(preview: name, dpi: dpi, empty: found.empty, base: base)
+        // a strip that was only looked at gives way to the new one, its preview stays in the folder
+        roll?.strips.removeAll { $0.pictures.allSatisfy { $0.scan == nil } }
+        roll?.strips.append(new)
+        strip = new.id
+        (previewScan, previewImage) = (found, image)
+        findFrames(roll?.format)
+    }
+
+    /// Light through clear film, or nil if none shows. With one picture in view it is the thinnest film seen so far.
+    private nonisolated static func base(_ film: FilmPreview, _ kind: FilmKind, known: [Float]?) -> [Float]? {
+        if kind == .slide { return film.empty }
+        guard film.single else { return try? film.clearFilm() }
+        return [known, try? film.thinnestFilm()].compactMap(\.self).max { $0[0] < $1[0] }
+    }
+
+    public var toScan: [Picture] { currentStrip?.pictures.filter(\.wanted) ?? [] }
+
+    /// Scans all wanted pictures of the strip in full resolution, with infrared if dust is to be taken out.
+    public func scanPictures() async {
+        await busy(.picture) {
+            guard let folder, let roll, let previewScan, let colours = colours() else { throw FilmError.noClearFilm }
+            guard let source = filmSource else { throw ScanError.notFound }
+            let infrared = roll.dust && roll.kind != .blackWhite ? device?.abilities.source(.infrared) : nil, wanted = toScan, start = Date.now
+            for (n, picture) in wanted.enumerated() {
+                if stopped { throw ScanError.cancelled }
+                let ends = n == 0 ? nil : start + Date.now.timeIntervalSince(start) / Double(n) * Double(wanted.count)
+                activity = Activity(step: .picture, number: n + 1, count: wanted.count, ends: ends)
+                let area = source.area(around: picture.frame), dpi = source.resolution(atLeast: roll.dpi), name = folder.freeName()
+                let record = try await scan(source, dpi, area, to: folder.file(name + ".tif"))
+                let frame = Frame(x: record.area.x, y: record.area.y, width: record.area.width, height: record.area.height)
+                activity?.progress = nil
+                try await keep(offMain {
+                    let raw = try RawScan.read(folder.file(name + ".tif")).scan, small = raw.small(), own = colours.leaned(to: small)
+                    return Scan(file: name + ".tif", dpi: dpi, frame: frame, roll: own, points: own.points(small),
+                                crop: previewScan.picture(in: raw, frame: frame, dpi: Double(dpi), roll: own))
+                }, for: picture.id)
+
+                guard let infrared, let fine = infrared.fitting(dpi) else { continue }
+                if stopped { throw ScanError.cancelled }
+                activity = Activity(step: .infrared, number: n + 1, count: wanted.count, ends: ends)
+                _ = try await scan(infrared, fine, area, to: folder.file(name + "-infrared.tif"))
+                activity = Activity(step: .dust, number: n + 1, count: wanted.count, ends: ends)
+                guard var done = self.roll?[picture.id]?.scan else { continue }
+                done.infrared = name + "-infrared.tif"
+                do {
+                    try await offMain {
+                        let raw = try RawScan.read(folder.file(name + ".tif")).scan, dark = try RawScan.read(folder.file(name + "-infrared.tif")).scan
+                        try Dust(cleaning: raw, infrared: dark, dpi: dpi, infraredDpi: fine).scan.write(folder.file(name + "-clean.tif"), dpi: Double(dpi), raw: true)
+                    }
+                    done.clean = name + "-clean.tif"
+                } catch FilmError.tooLittleDust { done.dustLeft = .tooLittle } catch FilmError.noMatch { done.dustLeft = .noMatch }
+                keep(done, for: picture.id)
+            }
+        }
+    }
+
+    private func keep(_ scan: Scan, for id: Picture.ID) {
+        roll?[id]?.scan = scan
+        roll?[id]?.wanted = false
+        draw(id)
+        saveNow()
+    }
+
+    // MARK: Changing pictures
+
+    /// Puts these pictures in place of the ones with the same id. Can be undone. Scans and exports made since stay.
+    /// before: how they were at the start of a longer change, such as pulling a slider.
+    public func change(_ new: [Picture], _ name: String, from before: [Picture]? = nil) {
+        guard let roll else { return }
+        let old = before ?? new.compactMap { roll[$0.id] }
+        guard old != new else { return }
+        new.forEach(show)
+        register(name) { $0.change(old, name) }
+        saveSoon()
+    }
+
+    /// Shows a picture while it is being changed. `change` makes it final.
+    public func show(_ picture: Picture) {
+        guard let now = roll?[picture.id] else { return }
+        var picture = picture
+        (picture.scan, picture.exported) = (now.scan, now.exported)
+        guard picture != now else { return }
+        roll?[picture.id] = picture
+        draw(picture.id)
+    }
+
+    public func change(_ id: Picture.ID, _ name: String, _ edit: (inout Picture) -> Void) {
+        guard var p = roll?[id] else { return }
+        edit(&p)
+        change([p], name)
+    }
+
+    public func add(_ picture: Picture, at index: Int? = nil, to strip: Strip.ID? = nil, _ name: String) {
+        guard let s = roll?.strips.firstIndex(where: { $0.id == strip ?? self.strip }), let count = roll?.strips[s].pictures.count else { return }
+        roll?.strips[s].pictures.insert(picture, at: min(index ?? count, count))
+        draw(picture.id)
+        register(name) { $0.remove(picture.id, name) }
+        saveSoon()
+    }
+
+    /// Takes a picture out of the roll. Its files stay in the folder.
+    public func remove(_ id: Picture.ID, _ name: String) {
+        guard let s = roll?.strips.first(where: { $0.pictures.contains { $0.id == id } }), let i = s.pictures.firstIndex(where: { $0.id == id }) else { return }
+        let old = s.pictures[i]
+        roll?[id] = nil
+        images[id] = nil
+        register(name) { $0.add(old, at: i, to: s.id, name) }
+        saveSoon()
+    }
+
+    private func register(_ name: String, _ back: @escaping @MainActor (Workbench) -> Void) {
+        undo?.registerUndo(withTarget: self) { me in MainActor.assumeIsolated { back(me) } }
+        undo?.setActionName(name)
+    }
+
+    /// Makes the place at these shares of the shown picture grey.
+    public func pickNeutral(_ id: Picture.ID, x: Double, y: Double, _ name: String) async {
+        guard let folder, let p = roll?[id] else { return }
+        do {
+            guard let found = try await darkroom.neutral(p, in: folder, x: x, y: y) else { return }
+            change(id, name) { $0.look.temperature = found.temperature; $0.look.tint = found.tint }
+        } catch { problem = error }
+    }
+
+    /// Draws the small picture again. Only the last of several quick changes is finished.
+    private func draw(_ id: Picture.ID) {
+        drawing[id]?.cancel()
+        drawing[id] = Task { [weak self, darkroom] in
+            guard let self, let folder, let p = roll?[id] else { return }
+            do {
+                let image: CGImage?
+                if p.scan != nil { image = try await darkroom.image(p, in: folder) } else {
+                    guard let previewScan, let colours = colours() else { return }
+                    image = try await offMain {
+                        let raw = previewScan.scan(of: p.frame), small = raw.small(), own = colours.leaned(to: small)
+                        return try own.developed(raw, own.points(small), look: p.look, as: UInt8.self).image()
+                    }
+                }
+                if !Task.isCancelled { images[id] = image }
+            } catch { if !Task.isCancelled { problem = error } }
+        }
+    }
+
+    /// The large picture for the screen: in full size, or with the film border.
+    public func image(_ picture: Picture, full: Bool = false, cropped: Bool = true) async -> CGImage? {
+        guard let folder else { return nil }
+        do { return try await darkroom.image(picture, in: folder, full: full, cropped: cropped) } catch { problem = error }
+        return nil
+    }
+
+    // MARK: Export
+
+    /// Writes these pictures to a folder and returns the new files. They are called by this name and a number.
+    @discardableResult
+    public func export(_ ids: [Picture.ID], as kinds: Export, to target: URL, named name: String? = nil) async -> [URL] {
+        var written: [URL] = []
+        await busy(.export) {
+            guard let folder, let all = roll?.pictures else { return }
+            let numbered = all.enumerated().filter { ids.contains($1.id) && $1.scan != nil }
+            let title = String((name ?? folder.name).replacing(/[\/:]/, with: "-").trimmingPrefix { $0 == "." })
+            var failed: (any Error)?
+            for (n, (number, picture)) in numbered.enumerated() {
+                if stopped { throw ScanError.cancelled }
+                activity = Activity(step: .export, number: n + 1, count: numbered.count, progress: Double(n) / Double(numbered.count))
+                let name = title + String(format: " %02d", number + 1)
+                do {
+                    written += try await offMain { try kinds.write(picture, named: name, from: folder, to: target) }
+                    if kinds.keepsPictures { roll?[picture.id]?.exported = picture.finish }
+                } catch { failed = error }  // the others are still written
+            }
+            if let failed { throw failed }
+        }
+        return written
+    }
+}
+
+extension Source {
+    /// The part of the scanner's area that this frame covers.
+    func area(around f: Frame) -> Area {
+        let x = min(max(f.x, 0), width - 1), y = min(max(f.y, 0), height - 1)
+        return Area(x: x, y: y, width: max(min(f.x + f.width, width) - x, 1), height: max(min(f.y + f.height, height) - y, 1))
+    }
+
+    /// The infrared resolution for a colour scan: 1200 dpi shows fine hairs, and one must be a multiple of the other.
+    func fitting(_ dpi: Int) -> Int? {
+        let fit = resolutions.filter { $0 >= 600 && dpi >= 600 && max($0, dpi) % min($0, dpi) == 0 }
+        return fit.first { $0 >= 1200 } ?? fit.last
+    }
+}

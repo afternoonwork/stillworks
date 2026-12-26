@@ -33,6 +33,12 @@ public struct KnownScanner: Codable, Sendable, Equatable {
 
     private static let byUSB = Dictionary(uniqueKeysWithValues: all.map { (USBNumber(vendor: $0.vendor, product: $0.product), $0) })
 
+    /// One that works before one that does not, then one with a film light, then the one we are more sure of.
+    static func better(_ a: KnownScanner, _ b: KnownScanner) -> Bool {
+        func rank(_ s: KnownScanner) -> (Int, Int, Level) { (s.level == .unsupported ? 1 : 0, s.film ? 0 : 1, s.level) }
+        return rank(a) < rank(b)
+    }
+
     public static func find(_ usb: USBNumber) -> KnownScanner? { byUSB[usb] }
 }
 

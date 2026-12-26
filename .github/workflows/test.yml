@@ -22,4 +22,5 @@ jobs:
           Scripts/build_sane.sh arm64 > sane.log 2>&1 || { tail -60 sane.log; exit 1; }
           cp vendor/sane-arm64/scanimage vendor/sane/scanimage
       - run: vendor/sane/scanimage --version
-      - run: swift test
+      - run: swift test -c release -Xswiftc -enable-testing  # picture work is many times slower without optimising
+      - run: Scripts/check_languages.sh

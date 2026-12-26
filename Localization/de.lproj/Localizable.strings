@@ -1,0 +1,193 @@
+/* Window */
+"Film" = "Film";
+"Pictures" = "Bilder";
+"View" = "Ansicht";
+"Preview" = "Vorschau";
+"Scan %lld Pictures" = "%lld Bilder scannen";
+"Scan 1 Picture" = "1 Bild scannen";
+"Export…" = "Exportieren …";
+"Scan all the film quickly and find the pictures" = "Den eingelegten Film schnell scannen und die Bilder erkennen";
+"Scan the ticked pictures at the chosen resolution" = "Die ausgewählten Bilder scannen";
+"OK" = "OK";
+"Stop" = "Stoppen";
+
+/* Rolls */
+"Start Over" = "Neu beginnen";
+"Delete the current scans and begin with other film. For more pictures from the same roll, put them in and choose Preview." = "Die aktuellen Scans löschen und mit anderem Film beginnen. Für weitere Bilder derselben Rolle: einlegen und auf „Vorschau“ klicken.";
+"1 picture is not exported yet" = "1 Bild wurde noch nicht exportiert";
+"%lld pictures are not exported yet" = "%lld Bilder wurden noch nicht exportiert";
+"Stillworks deletes its scans when you start over or close the app. Pictures and changes that you have not exported will be lost. Exported files stay." = "Stillworks löscht die Scans, wenn du neu beginnst oder die App schließt. Bilder und Änderungen, die du nicht exportiert hast, gehen verloren. Exportierte Dateien bleiben erhalten.";
+"Delete Scans" = "Scans löschen";
+"Can be changed until the first picture is scanned" = "Kann geändert werden, solange noch kein Bild gescannt ist";
+"Colour negative" = "Farbnegativ";
+"Black and white negative" = "Schwarzweißnegativ";
+"Slide" = "Dia";
+"Cancel" = "Abbrechen";
+"Scans %@" = "Scans %@";
+
+/* Scanner */
+"Scanner" = "Scanner";
+"No scanner" = "Kein Scanner";
+"Plug it in and switch it on." = "Schließe ihn an und schalte ihn ein.";
+"Connecting to %@…" = "Verbinden mit %@ …";
+"Try Again" = "Erneut versuchen";
+"Tested by us" = "Von uns getestet";
+"Confirmed by users" = "Von Nutzern bestätigt";
+"Should work, not tested yet" = "Sollte funktionieren, noch nicht getestet";
+"Works with limits" = "Funktioniert mit Einschränkungen";
+"Not supported" = "Nicht unterstützt";
+
+/* What is happening */
+"Stopping…" = "Wird gestoppt …";
+"Making the preview…" = "Vorschau wird erstellt …";
+"Scanning picture %lld of %lld…" = "Bild %lld von %lld wird gescannt …";
+"Looking for dust on picture %lld of %lld…" = "Bild %lld von %lld wird auf Staub geprüft …";
+"Removing dust…" = "Staub wird entfernt …";
+"Exporting picture %lld of %lld…" = "Bild %lld von %lld wird exportiert …";
+
+/* Film view */
+"Click a clear gap between two pictures. Press Esc to cancel." = "Klicke auf eine unbelichtete Stelle zwischen zwei Bildern. Zum Abbrechen Esc drücken.";
+"No preview yet" = "Noch keine Vorschau";
+"Plug your scanner in and switch it on. Stillworks finds it by itself." = "Schließe deinen Scanner an und schalte ihn ein. Stillworks erkennt ihn automatisch.";
+"Put the film into the holder and choose Preview." = "Lege den Film in den Filmhalter und klicke auf „Vorschau“.";
+"Leave Out of Next Scan" = "Beim nächsten Scan auslassen";
+"Include in Next Scan" = "Für nächsten Scan auswählen";
+"Remove Frame" = "Rahmen entfernen";
+"Add Frame" = "Rahmen hinzufügen";
+"Move Frame" = "Rahmen verschieben";
+"Choose Pictures" = "Bilder auswählen";
+"Picture %lld" = "Bild %lld";
+"will be scanned" = "zum Scannen ausgewählt";
+"scanned" = "gescannt";
+"left out" = "ausgelassen";
+"Include or leave out" = "Auswählen oder auslassen";
+"Will be scanned. Click to leave it out." = "Zum Scannen ausgewählt. Klicken, um das Bild auszulassen.";
+"Scanned. Click to include it in the next scan." = "Gescannt. Klicken, um das Bild für den nächsten Scan auszuwählen.";
+"Left out. Click to include it in the next scan." = "Ausgelassen. Klicken, um das Bild für den nächsten Scan auszuwählen.";
+
+/* Film settings */
+"Type" = "Typ";
+"Format" = "Format";
+"Auto: %@" = "Auto: %@";
+"Auto" = "Auto";
+"Strip" = "Filmstreifen";
+"Show as negative" = "Als Negativ anzeigen";
+"Scan" = "Scan";
+"Resolution" = "Auflösung";
+"%@ dpi" = "%@ dpi";
+"Remove dust" = "Staub entfernen";
+"Not possible with black and white film, because its silver blocks the infrared light that finds dust. For black and white film developed in colour chemistry (C-41), choose Colour negative." = "Bei Schwarzweißfilm nicht möglich: Das Silber im Film blockiert das Infrarotlicht, mit dem Staub erkannt wird. Für Schwarzweißfilm, der im Farbprozess C-41 entwickelt wurde, wähle „Farbnegativ“.";
+"Not possible with this scanner. It has no infrared light to find dust." = "Mit diesem Scanner nicht möglich. Er hat kein Infrarotlicht, um Staub zu erkennen.";
+"Clear film" = "Unbelichteter Film";
+"No clear film was found. Stillworks needs it to work out the colours. Pick a gap between two pictures." = "Es wurde kein unbelichteter Film gefunden. Stillworks benötigt ihn, um die Farben zu bestimmen. Wähle eine Stelle zwischen zwei Bildern.";
+"This scanner sees one picture at a time. For the best colours, preview a blank piece of the film first." = "Dieser Scanner erfasst immer nur ein Bild. Für die besten Farben erstelle zuerst eine Vorschau von einem unbelichteten Stück Film.";
+"Pick Clear Film" = "Unbelichtete Stelle wählen";
+"The colours of negatives are worked out from the clear film between the pictures. Pick it yourself if they look wrong." = "Stillworks bestimmt die Farben von Negativen anhand des unbelichteten Films zwischen den Bildern. Wähle die Stelle selbst, wenn die Farben nicht stimmen.";
+"The holder seems to cover part of a picture. Move the film a little, then choose Preview again." = "Der Filmhalter verdeckt anscheinend einen Teil eines Bildes. Verschiebe den Film ein wenig und klicke dann erneut auf „Vorschau“.";
+
+/* Pictures */
+"No scans yet" = "Noch keine Scans";
+"Switch to Film and scan the pictures you want." = "Wechsle zu „Film“ und scanne die gewünschten Bilder.";
+"Click something that was grey or white. Press Esc to cancel." = "Klicke auf etwas Graues oder Weißes. Zum Abbrechen Esc drücken.";
+"Drag the sides or use the arrow keys, with Shift to move outwards. Press Return when you are done." = "Ziehe an den Kanten oder verwende die Pfeiltasten, mit Umschalttaste nach außen. Drücke Return, wenn du fertig bist.";
+"Picture" = "Bild";
+"Light" = "Licht";
+"Colour" = "Farbe";
+"Exposure" = "Belichtung";
+"Contrast" = "Kontrast";
+"Shadows" = "Schatten";
+"Highlights" = "Lichter";
+"Warmth" = "Wärme";
+"Magenta" = "Magenta";
+"Pick Grey" = "Graupunkt wählen";
+"Correct the colours by clicking something that was grey or white" = "Klicke auf etwas Graues oder Weißes, um die Farben zu korrigieren";
+"Turn" = "Drehen";
+"Turn Left" = "Nach links drehen";
+"Turn Right" = "Nach rechts drehen";
+"Mirror" = "Spiegeln";
+"Crop" = "Zuschneiden";
+"Remove Dust" = "Staub entfernen";
+"Almost no dust found. The scan was left as it is." = "Es wurde fast kein Staub gefunden. Der Scan wurde nicht verändert.";
+"The dust could not be matched with the picture. The scan was left as it is." = "Staub und Bild ließen sich nicht zur Deckung bringen. Der Scan wurde nicht verändert.";
+"Apply to All Pictures" = "Auf alle Bilder anwenden";
+"Copies light and colour to all scanned pictures. Rotation and crop stay as they are." = "Überträgt die Einstellungen für Licht und Farbe auf alle gescannten Bilder. Drehung und Zuschnitt bleiben unverändert.";
+"Double-click to reset" = "Zum Zurücksetzen doppelklicken";
+"about %lld min left" = "noch etwa %lld Min.";
+"Reset Picture" = "Bild zurücksetzen";
+
+/* Export */
+"Export" = "Exportieren";
+"All %lld" = "Alle %lld";
+"Only the selected one" = "Nur das ausgewählte";
+"JPEG, for sharing and printing" = "JPEG, zum Teilen und Drucken";
+"16-bit TIFF, for editing" = "16-Bit-TIFF, zum Bearbeiten";
+"Finished pictures" = "Fertige Bilder";
+"For other film apps" = "Zur Weiterverarbeitung in anderen Apps";
+"Raw scan, with dust and film border" = "Rohscan, mit Staub und Filmrand";
+"Infrared scan (experimental)" = "Infrarotscan (experimentell)";
+"The infrared scan shows only the dust. It is slightly larger than the raw scan, so the other app must align the two." = "Der Infrarotscan zeigt nur den Staub. Er ist etwas größer als der Rohscan, deshalb muss die andere App beide aufeinander ausrichten.";
+"There is no infrared scan here. It is only made if “Remove dust” is on while scanning." = "Kein Infrarotscan vorhanden. Er wird nur erstellt, wenn „Staub entfernen“ beim Scannen eingeschaltet ist.";
+"File name" = "Dateiname";
+"Choose Folder…" = "Ordner wählen …";
+
+/* Menus */
+"Fit to Window" = "An Fenster anpassen";
+"Actual Size" = "Originalgröße";
+"Scan Pictures" = "Bilder scannen";
+"Connect Scanner" = "Scanner verbinden";
+"Licences" = "Lizenzen";
+
+/* Errors: what is wrong, then what to do */
+"That did not work" = "Das hat nicht geklappt";
+"No clear film was found" = "Kein unbelichteter Film gefunden";
+"Stillworks needs it to work out the colours. Choose Pick Clear Film, then click a gap between two pictures." = "Stillworks benötigt ihn, um die Farben zu bestimmen. Klicke auf „Unbelichtete Stelle wählen“ und dann auf eine Stelle zwischen zwei Bildern.";
+"This place is not clear film" = "Das ist keine unbelichtete Stelle";
+"Choose Pick Clear Film again, then click a gap between two pictures." = "Klicke erneut auf „Unbelichtete Stelle wählen“ und dann auf eine Stelle zwischen zwei Bildern.";
+"This place is part of a picture" = "Diese Stelle gehört zu einem Bild";
+"A scan cannot be read" = "Ein Scan kann nicht gelesen werden";
+"Its file may be missing or damaged. Scan the picture again." = "Möglicherweise fehlt die Datei oder sie ist beschädigt. Scanne das Bild erneut.";
+"A file with this name already exists" = "Eine Datei mit diesem Namen existiert bereits";
+"Nothing was replaced. Choose another name or folder." = "Es wurde nichts ersetzt. Wähle einen anderen Namen oder Ordner.";
+"Dust cannot be removed from this scan" = "Aus diesem Scan lässt sich kein Staub entfernen";
+"The scan stays as it is." = "Der Scan wurde nicht verändert.";
+"The last scans could not be opened" = "Die letzten Scans konnten nicht geöffnet werden";
+"They are in the Trash." = "Sie liegen im Papierkorb.";
+"The disk is full" = "Nicht genügend Speicherplatz";
+"Free up some space, then try again." = "Gib Speicherplatz frei und versuche es dann erneut.";
+"A part of Stillworks is missing" = "Stillworks ist unvollständig";
+"Install the app again." = "Installiere die App neu.";
+"No scanner found" = "Kein Scanner gefunden";
+"Check that it is plugged in and switched on." = "Prüfe, ob er angeschlossen und eingeschaltet ist.";
+"%@ is not supported" = "%@ wird nicht unterstützt";
+"With its driver it can overheat and be damaged, SANE’s developers report." = "Laut den Entwicklern von SANE kann er mit seinem Treiber überhitzen und beschädigt werden.";
+"%@ is not supported yet" = "%@ wird noch nicht unterstützt";
+"Its driver has never been tested." = "Der Treiber wurde noch nie getestet.";
+"There is no free driver that works with it." = "Es gibt keinen freien Treiber für diesen Scanner.";
+"The scanner does not answer yet" = "Der Scanner antwortet noch nicht";
+"If you have just switched it on, wait a few seconds, then try again." = "Wenn du ihn gerade erst eingeschaltet hast, warte einige Sekunden und versuche es dann erneut.";
+"Another app is using the scanner" = "Eine andere App verwendet den Scanner";
+"Quit Image Capture, Preview and the maker’s software, then try again." = "Beende „Digitale Bilder“, „Vorschau“ und die Software des Herstellers und versuche es dann erneut.";
+"The connection to the scanner failed" = "Die Verbindung zum Scanner ist fehlgeschlagen";
+"Check the cable, switch the scanner off and on, then try again." = "Prüfe das Kabel, schalte den Scanner aus und wieder ein und versuche es dann erneut.";
+"This scanner cannot be used yet" = "Dieser Scanner kann noch nicht verwendet werden";
+"It needs a firmware file from its maker, and Stillworks cannot load one." = "Er benötigt eine Firmware-Datei des Herstellers, die Stillworks nicht laden kann.";
+"This scanner cannot be used" = "Dieser Scanner kann nicht verwendet werden";
+"It answers, but its driver offers no way of scanning that Stillworks understands." = "Er antwortet, aber sein Treiber bietet keinen Scanmodus, den Stillworks unterstützt.";
+"This scanner cannot scan film" = "Dieser Scanner kann keinen Film scannen";
+"It has no light for film." = "Er hat keine Durchlichteinheit für Film.";
+"The scanner cannot use these settings" = "Der Scanner kann diese Einstellungen nicht verwenden";
+"Choose another resolution, then try again." = "Wähle eine andere Auflösung und versuche es dann erneut.";
+"A scan is still running" = "Es läuft noch ein Scan";
+"Wait until it is done or stop it." = "Warte, bis er fertig ist, oder stoppe ihn.";
+"The scan is incomplete" = "Der Scan ist unvollständig";
+"Try again." = "Versuche es erneut.";
+"The scanner has stopped answering" = "Der Scanner antwortet nicht mehr";
+"It sent nothing for three minutes, so the scan was stopped. Switch the scanner off and on, then try again." = "Er hat drei Minuten lang keine Daten gesendet, deshalb wurde der Scan gestoppt. Schalte ihn aus und wieder ein und versuche es dann erneut.";
+"Scan stopped" = "Scan gestoppt";
+"You can scan again at any time." = "Du kannst jederzeit erneut scannen.";
+"The scanner did not stop" = "Der Scanner ließ sich nicht stoppen";
+"Switch it off and on before the next scan." = "Schalte ihn vor dem nächsten Scan aus und wieder ein.";
+"The scanner reported an unknown problem" = "Der Scanner meldet ein unbekanntes Problem";
+"Switch it off and on, then try again." = "Schalte ihn aus und wieder ein und versuche es dann erneut.";
+"The scanner reported a problem" = "Der Scanner meldet ein Problem";
+"Switch it off and on, then try again. Message from the driver: %@" = "Schalte ihn aus und wieder ein und versuche es dann erneut. Meldung des Treibers: %@";

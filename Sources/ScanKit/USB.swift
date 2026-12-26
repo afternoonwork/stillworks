@@ -23,8 +23,38 @@ public enum USB {
         return found
     }
 
-    /// Scanners that are plugged in and in our list, the best supported first.
-    public static func scanners() -> [KnownScanner] {
-        devices().compactMap { KnownScanner.find($0.number) }.sorted { ($0.level, $0.film ? 0 : 1) < ($1.level, $1.film ? 0 : 1) }
+    /// Scanners that are plugged in and in our list, the best for film first.
+    public static func scanners() -> [KnownScanner] { devices().compactMap { KnownScanner.find($0.number) }.sorted(by: KnownScanner.better) }
+
+    /// Says so whenever something is plugged in or out, and once at the start.
+    public static func changes() -> AsyncStream<Void> {
+        AsyncStream { stream in
+            let watch = Watch { stream.yield() }
+            stream.onTermination = { _ in watch.stop() }
+        }
+    }
+
+    private final class Watch: @unchecked Sendable {  // nothing changes after init, and macOS allows ports on any thread
+        private let port = IONotificationPortCreate(kIOMainPortDefault)
+        let changed: @Sendable () -> Void
+
+        init(_ changed: @escaping @Sendable () -> Void) {
+            self.changed = changed
+            IONotificationPortSetDispatchQueue(port, DispatchQueue(label: "usb"))
+            let me = Unmanaged.passRetained(self).toOpaque()  // given back in stop()
+            for kind in [kIOFirstMatchNotification, kIOTerminatedNotification] {
+                var iterator: io_iterator_t = 0
+                let heard: IOServiceMatchingCallback = { me, iterator in
+                    while case let service = IOIteratorNext(iterator), service != 0 { IOObjectRelease(service) }  // the next message comes only when all are read
+                    Unmanaged<Watch>.fromOpaque(me!).takeUnretainedValue().changed()
+                }
+                if IOServiceAddMatchingNotification(port, kind, IOServiceMatching("IOUSBHostDevice"), heard, me, &iterator) == KERN_SUCCESS { heard(me, iterator) }
+            }
+        }
+
+        func stop() {
+            IONotificationPortDestroy(port)
+            Unmanaged.passUnretained(self).release()
+        }
     }
 }
