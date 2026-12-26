@@ -98,6 +98,7 @@ enum Sample {
         #expect(await again.export([ids[0]], as: Export(), to: target).map(\.lastPathComponent) == ["Lake 01 (2).jpg"])
         #expect(try Data(contentsOf: target.appendingPathComponent("Lake 02 raw.tif")) == Data(contentsOf: folder.file("02.tif")))
         #expect(try Data(contentsOf: target.appendingPathComponent("Lake 02 infrared.tif")) == Data(contentsOf: folder.file("02-infrared.tif")))
+        #expect(await again.export([ids[1]], as: Export(), to: target, named: " ").map(\.lastPathComponent) == ["02.jpg"])  // without a name only the number
         #expect(await again.export([ids[0]], as: Export(), to: target, named: "../a:b").map(\.lastPathComponent) == ["-a-b 01.jpg"])
     }
 

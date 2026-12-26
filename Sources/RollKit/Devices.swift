@@ -49,11 +49,6 @@ public struct RecordedScanner: ScanDevice {
         func run(_ request: ScanRequest, to file: URL, progress: @escaping @Sendable (Double) -> Void) throws -> ScanRecord {
             let from = request.source.light == .infrared ? scanner.infrared! : scanner.film
             let area = request.area ?? Area(x: 0, y: 0, width: request.source.width, height: request.source.height)
-            for i in 0..<20 {
-                if lock.withLock({ stopped }) { throw ScanError.cancelled }
-                progress(Double(i) / 20)
-                Thread.sleep(forTimeInterval: scanner.seconds / 20)
-            }
             let scale = scanner.dpi / Double(request.dpi), pixels = Double(request.dpi) / 25.4
             let w = Int(area.width * pixels), h = Int(area.height * pixels)
             let xs = (0..<w).map { min(Int((area.x * pixels + Double($0) + 0.5) * scale), from.width - 1) }
@@ -64,9 +59,33 @@ public struct RecordedScanner: ScanDevice {
                 for x in xs { for c in 0..<3 { values.append(from[x, y, c]) } }
             }
             guard !FileManager.default.fileExists(atPath: file.path) else { throw ScanError.exists(file.lastPathComponent) }
+            let part = file.appendingPathExtension("part")
+            try Self.start(w, h).write(to: part)
+            defer { try? FileManager.default.removeItem(at: part) }
+            let arriving = try FileHandle(forWritingTo: part)
+            defer { try? arriving.close() }
+            try arriving.seekToEnd()
+            for i in 0..<20 {
+                if lock.withLock({ stopped }) { throw ScanError.cancelled }
+                progress(Double(i) / 20)
+                Thread.sleep(forTimeInterval: scanner.seconds / 20)
+                if scanner.seconds > 0 { try arriving.write(contentsOf: values[h * i / 20 * w * 3..<h * (i + 1) / 20 * w * 3].withUnsafeBytes { Data($0) }) }
+            }
             try RawScan(width: w, height: h, channels: 3, values: values).write(file, dpi: Double(request.dpi), raw: true)
             return ScanRecord(file: file.lastPathComponent, scanned: Date(), scanner: scanner.name, driver: "", light: request.source.light, arguments: [],
                               dpi: request.dpi, area: area, pixels: [w, h], bits: 16, straight: true, seconds: scanner.seconds)
+        }
+
+        /// The start of a TIFF as scanimage writes it, before the rows.
+        private static func start(_ w: Int, _ h: Int) -> Data {
+            var out = Data("II".utf8)
+            func put(_ v: Int, _ bytes: Int) { for i in 0..<bytes { out.append(UInt8(truncatingIfNeeded: v >> (8 * i))) } }
+            let tags = [(256, 1, w), (257, 1, h), (258, 3, 110), (259, 1, 1), (262, 1, 2), (273, 1, 116), (277, 1, 3), (279, 1, w * h * 6)]
+            put(42, 2); put(8, 4); put(tags.count, 2)
+            for (tag, count, value) in tags { put(tag, 2); put(tag == 258 ? 3 : 4, 2); put(count, 4); put(value, 4) }
+            put(0, 4)
+            for _ in 0..<3 { put(16, 2) }
+            return out
         }
     }
 }

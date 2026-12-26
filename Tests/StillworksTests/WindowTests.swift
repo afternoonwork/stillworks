@@ -10,8 +10,15 @@ import Testing
 /// STILLWORKS_SMALL=1 makes the window as small as it can be. Scripts/look.sh does all this, in any language.
 @MainActor @Suite(.serialized) final class WindowTests {
     static let shots = ProcessInfo.processInfo.environment["STILLWORKS_SHOTS"].map { URL(fileURLWithPath: $0) }
+    static let recorded = ProcessInfo.processInfo.environment["STILLWORKS_RECORDING"] != nil  // places to click on fit only the drawn film
     let home = FileManager.default.temporaryDirectory.appendingPathComponent("stillworks-\(UUID().uuidString)")
     let desk: Desk, window: NSWindow
+
+    /// Takes clicks as if it were in front, without taking the screen from whoever works on this Mac.
+    private final class Front: NSWindow {
+        override var isKeyWindow: Bool { true }
+        override var isMainWindow: Bool { true }
+    }
 
     init() throws {
         NSApplication.shared.setActivationPolicy(.accessory)
@@ -24,7 +31,7 @@ import Testing
         } else { bench = Workbench(device: RecordedScanner(film: Self.drawn(), dpi: 150)) }
         desk = Desk(bench: bench, place: home)
         desk.ask = { _ in .cancel }
-        window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .resizable, .closable, .fullSizeContentView], backing: .buffered, defer: false)
+        window = Front(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .resizable, .closable, .fullSizeContentView], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentViewController = NSHostingController(rootView: MainWindow().environment(desk).environment(bench).tint(.accent))
         window.setContentSize(size)
@@ -116,6 +123,7 @@ import Testing
         #expect(desk.shown.allSatisfy { $0.look.exposure == 0.3 } && desk.shown.count { $0.look.mirrored } == 1)
         desk.startOver()
         #expect(desk.bench.roll?[pictures[1].id]?.look == pictures[1].look)
+        #expect(desk.name.isEmpty)
         desk.exporting = true
         try await look("11-export")
         desk.exporting = false
@@ -160,6 +168,7 @@ import Testing
         desk.moveFrame(.rightArrow, resize: true)
         desk.moveFrame(.downArrow, resize: true)
         let moved = try #require(desk.bench.roll?[new]?.frame)
+        guard !Self.recorded else { return }  // there the new frame may already lie at the end of the film
         #expect(abs(moved.y - frame.y - 0.25) < 1e-9 && abs(moved.height - frame.height - 0.25) < 1e-9)
         #expect(abs(moved.width - frame.width - 0.25) < 1e-9 && abs(moved.x + moved.width - frame.x - frame.width) < 1e-9)  // the upper side stays
         desk.removeFrame()
@@ -167,5 +176,184 @@ import Testing
         desk.show(.pictures)
         #expect(desk.selected == nil)  // nothing scanned yet
         try await look("13-no-scans")
+    }
+
+    // MARK: Hands on the window
+
+    /// Clicks need the event loop of a real app that is active. This one says that it is, but never comes to the front.
+    /// It runs inside the loop of the tests until they are over, because its end would silently end them too.
+    private func becomeApp() async throws {
+        let app = NSApplication.shared
+        guard !app.isRunning else { return }
+        let active = try #require(class_getInstanceMethod(NSApplication.self, #selector(getter: NSApplication.isActive)))
+        method_setImplementation(active, imp_implementationWithBlock({ _ in true } as @convention(block) (AnyObject) -> Bool))
+        RunLoop.main.perform { MainActor.assumeIsolated { app.run() } }
+        try await until { app.isRunning }
+    }
+    private func mouse(_ kind: NSEvent.EventType, _ p: CGPoint, clicks: Int = 1) throws {  // p from the top left of the window's content
+        let height = try #require(window.contentView).bounds.height
+        let event = try #require(NSEvent.mouseEvent(with: kind, location: NSPoint(x: p.x, y: height - p.y), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                                         windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: clicks, pressure: kind == .leftMouseUp ? 0 : 1))
+        NSApplication.shared.postEvent(event, atStart: false)
+    }
+    private func pull(_ a: CGPoint, _ b: CGPoint) async throws {
+        try mouse(.leftMouseDown, a)
+        for i in 1...8 {
+            try mouse(.leftMouseDragged, CGPoint(x: a.x + (b.x - a.x) * Double(i) / 8, y: a.y + (b.y - a.y) * Double(i) / 8))
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        try mouse(.leftMouseUp, b)
+        try await Task.sleep(for: .milliseconds(150))
+    }
+
+    /// The scan is uncovered as it arrives, and a pulled frame stays on the film.
+    @Test func liveScan() async throws {
+        defer { window.close() }
+        let film = Self.drawn(), bench = Workbench(device: RecordedScanner(film: film, dpi: 150, seconds: 2)), desk = Desk(bench: bench, place: home)
+        window.contentViewController = NSHostingController(rootView: MainWindow().environment(desk).environment(bench).tint(.accent))
+        window.setContentSize(NSSize(width: 1280, height: 800))
+        window.appearance = NSAppearance(named: .darkAqua)
+        desk.begin()
+        desk.bench.set(\.dpi, 600)
+        let first = Task { await bench.preview() }
+        try await until { bench.live.map { $0.share > 0.4 } == true }
+        #expect(bench.live.map { $0.share < 1 && $0.covers == $0.share } == true)
+        try await look("20-live-preview")
+        await first.value
+        #expect(bench.live == nil && bench.problem == nil)
+        for p in desk.shown.dropFirst() { bench.change(p.id, "") { $0.wanted = false } }
+        let scan = Task { await desk.scan() }
+        try await until { bench.live != nil }
+        #expect(bench.live?.covers == 1 && bench.live?.share == 0)  // covered at first
+        var shares: [Double] = []
+        try await until {
+            if let share = bench.live?.share, share != shares.last { shares.append(share) }
+            return bench.live.map { $0.share > 0.4 } == true
+        }
+        try await look("21-live-picture")
+        await scan.value
+        #expect(shares == shares.sorted() && bench.live == nil && bench.problem == nil && desk.mode == .pictures)
+    }
+
+    @Test func pulledFramesStayOnTheFilm() async throws {
+        defer { window.close() }
+        desk.begin()
+        await desk.bench.preview()
+        let film = try #require(desk.bench.previewScan), all = desk.shown.count
+        try await until { desk.bench.images.count == all }
+        let p = desk.shown[1], f = p.frame, room = film.room(x: f.x + f.width / 2, y: f.y + f.height / 2)
+        #expect(room.width < 40)  // the opening and not the whole glass
+        func inside(_ a: Frame) -> Bool { a.x >= min(room.x, f.x) - 1e-9 && a.x + a.width <= max(room.x + room.width, f.x + f.width) + 1e-9 }
+        var far = f
+        far.width += 500
+        #expect(inside(film.held(far, from: f)) && film.held(far, from: f).width > f.width - 1e-9)
+        far = f; far.x -= 500
+        #expect(inside(film.held(far, from: f)) && film.held(far, from: f).width == f.width)
+        desk.selected = p.id
+        for _ in 0..<200 { desk.moveFrame(.upArrow, resize: false) }
+        #expect(try inside(#require(desk.bench.roll?[p.id]).frame))
+        // the small picture belongs to its own piece of film, also while the frame is another size
+        var half = f
+        half.height /= 2
+        desk.bench.follow(p.id, half)
+        try await until { desk.bench.place(of: p) == half }
+        #expect(desk.bench.roll?[p.id]?.frame != half)
+    }
+
+    @Test func zoomAndCropByHand() async throws {
+        defer { window.close() }
+        desk.begin()
+        desk.bench.set(\.dpi, 2400)
+        await desk.bench.preview()
+        for p in desk.shown.dropFirst(2) { desk.bench.change(p.id, "") { $0.wanted = false } }
+        await desk.scan()
+        #expect(desk.mode == .pictures && desk.bench.problem == nil)
+        let id = try #require(desk.selected)
+        try await until { desk.bench.images.count >= 2 }
+        try await look("30-fits")
+        let middle = CGPoint(x: 480, y: 380), beside = CGPoint(x: 12, y: 380)
+        func click(_ p: CGPoint, _ clicks: Int = 1) async throws {
+            for n in 1...clicks { try mouse(.leftMouseDown, p, clicks: n); try mouse(.leftMouseUp, p, clicks: n) }
+            try await Task.sleep(for: .milliseconds(500))
+        }
+        try await becomeApp()
+        try await click(beside)  // the first click only wakes the window up
+        try await click(middle, 2)
+        #expect(desk.zoom == 1)
+        try await look("31-double-click")
+        try await click(middle, 2)
+        #expect(desk.zoom == nil)
+        desk.zoom(by: 2)
+        #expect(desk.zoom == 2 * desk.fit)
+        desk.zoom(by: 0.4)
+        #expect(desk.zoom == nil)
+
+        desk.cropping = true
+        try await look("32-crop")
+        desk.zoom(by: 2)
+        desk.bench.change(id, "") { $0.crop = Crop(left: 0.2, top: 0.2, right: 0.8, bottom: 0.8) }
+        try await look("33-crop-zoomed")
+        let crop = desk.bench.roll?[id]?.crop
+        try await pull(middle, CGPoint(x: middle.x + 40, y: middle.y))
+        let moved = desk.bench.roll?[id]?.crop
+        #expect(desk.cropping && desk.zoomed && moved != crop)
+        try await click(middle)
+        #expect(desk.cropping)  // a click inside changes nothing
+        desk.zoomed = false
+        try await click(beside)  // beside the picture
+        #expect(!desk.cropping && desk.bench.roll?[id]?.crop == moved)
+
+        desk.cropping = true
+        try await look("34-crop-again")
+        try await click(CGPoint(x: 110, y: 380))  // on the dark part of the picture
+        #expect(!desk.cropping && desk.bench.roll?[id]?.crop == moved)
+
+        desk.pointing = .neutral
+        desk.spot = CGPoint(x: 0.4, y: 0.5)
+        try await look("36-pick-grey")
+        desk.zoom(by: 3)
+        desk.spot = CGPoint(x: 0.5, y: 0.5)
+        try await look("37-pick-grey-zoomed")
+        try await click(middle)
+        #expect(desk.pointing == nil && desk.spot == nil)
+        try await until { desk.bench.roll?[id].map { $0.look.temperature != 0 || $0.look.tint != 0 } == true }
+
+        desk.show(.film)
+        try await look("35-film")
+        guard !Self.recorded else { return }
+        desk.selected = nil
+        // the film lies elsewhere on a small screen, so several places are tried
+        let content = try #require(window.contentView).bounds.size
+        search: for y in [0.32, 0.25, 0.4, 0.72] { for x in [0.6, 0.45, 0.3, 0.15] {
+            try await click(CGPoint(x: content.width * x, y: content.height * y))
+            if desk.selected != nil { break search }
+        } }
+        #expect(desk.selected != nil, "window \(content), mode \(desk.mode), live \(desk.bench.live != nil), frames \(desk.shown.count)")
+    }
+
+    @Test func zoomingKeepsThePlaceUnderTheMouse() {
+        var v = Viewport(size: CGSize(width: 1000, height: 700), picture: CGSize(width: 2600, height: 1800))
+        #expect(v.rect.midX == 500 && v.rect.midY == 350 && v.rect.height <= 652.001)
+        let p = CGPoint(x: 420, y: 400)
+        func share() -> CGPoint { CGPoint(x: (p.x - v.rect.minX) / v.rect.width, y: (p.y - v.rect.minY) / v.rect.height) }
+        v.zoom(to: 1, at: p)
+        let before = share()
+        v.zoom(to: 2, at: p)
+        #expect(abs(share().x - before.x) < 1e-9 && abs(share().y - before.y) < 1e-9 && v.rect.width == 5200)
+        v.move(30, -20)
+        #expect(abs(share().x - (before.x - 30 / 5200)) < 1e-9)
+        v.move(1e6, 1e6)
+        #expect(abs(v.rect.minX - 24) < 1e-6 && abs(v.rect.minY - 24) < 1e-6)  // its corner can be reached, no further
+        v.zoom(to: 0, at: p)
+        #expect(v.zoom == nil && v.rect.midX == 500)
+    }
+
+    @Test func theLoupeTellsTheColour() throws {
+        var v = [UInt8](repeating: 0, count: 20 * 10 * 3)
+        for i in 0..<200 { (v[3 * i], v[3 * i + 1], v[3 * i + 2]) = i % 20 < 10 ? (200, 100, 50) : (10, 20, 30) }
+        let image = try Raster<UInt8>(width: 20, height: 10, channels: 3, values: v).image()
+        #expect(Loupe.colour(image, CGRect(x: 1, y: 1, width: 5, height: 5)) == (200, 100, 50))
+        #expect(Loupe.colour(image, CGRect(x: 15, y: 5, width: 50, height: 50)) == (10, 20, 30))  // over the edge
+        #expect(Loupe.colour(image, CGRect(x: 30, y: 0, width: 5, height: 5)) == (0, 0, 0))
     }
 }

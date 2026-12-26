@@ -34,7 +34,9 @@ struct FilmView: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        if let strip = bench.currentStrip, let preview = bench.previewScan, let image = bench.previewImage {
+        if let live = bench.live, let activity = bench.activity {
+            LiveView(live: live, activity: activity).id(live.id)
+        } else if let strip = bench.currentStrip, let preview = bench.previewScan, let image = bench.previewImage {
             GeometryReader { space in
                 let table = Table(strip, preview, in: space.size), whole = table.screen(Frame(x: 0, y: 0, width: preview.size.width, height: preview.size.height))
                 ZStack(alignment: .topLeading) {
@@ -42,13 +44,11 @@ struct FilmView: View {
                         .frame(width: whole.height, height: whole.width).rotationEffect(.degrees(-90))
                         .position(x: whole.midX, y: whole.midY)
                         .contentShape(.rect)
-                        .gesture(drawing(table))
+                        .gesture(drawing(table, preview))
                         .onTapGesture { click($0, table) }
                     if desk.pointing != .clearFilm {
                         ForEach(Array(strip.pictures.enumerated()), id: \.element.id) { n, picture in
-                            FrameView(picture: picture, number: n + 1, rect: table.screen(moving?.id == picture.id ? moving!.frame : picture.frame), scale: table.scale) { frame, done in
-                                if done { moving = nil; bench.change(picture.id, String(localized: "Move Frame")) { $0.frame = frame } } else { moving = (picture.id, frame) }
-                            }
+                            frame(picture, n + 1, table, preview)
                         }
                     }
                     if let drawn {
@@ -80,6 +80,20 @@ struct FilmView: View {
         }
     }
 
+    private func frame(_ picture: Picture, _ number: Int, _ table: Table, _ preview: FilmPreview) -> some View {
+        let now = moving?.id == picture.id ? moving!.frame : picture.frame
+        return FrameView(picture: picture, number: number, rect: table.screen(now), scale: table.scale, seen: table.screen(bench.place(of: picture))) { frame, done in
+            let frame = preview.held(frame, from: picture.frame)
+            if done {
+                moving = nil
+                bench.change(picture.id, String(localized: "Move Frame")) { $0.frame = frame }
+            } else {
+                moving = (picture.id, frame)
+                bench.follow(picture.id, frame)
+            }
+        }
+    }
+
     /// What to do while there is no film to show.
     private var empty: Explanation {
         switch bench.scanner {
@@ -99,11 +113,11 @@ struct FilmView: View {
     }
 
     /// Pulling over free film draws a new frame.
-    private func drawing(_ table: Table) -> some Gesture {
+    private func drawing(_ table: Table, _ preview: FilmPreview) -> some Gesture {
         DragGesture(minimumDistance: 6)
             .onChanged {
                 let a = table.glass($0.startLocation), b = table.glass($0.location)
-                drawn = Frame(x: min(a.x, b.x), y: min(a.y, b.y), width: abs(a.x - b.x), height: abs(a.y - b.y))
+                drawn = Frame(x: min(a.x, b.x), y: min(a.y, b.y), width: abs(a.x - b.x), height: abs(a.y - b.y)).cut(to: preview.room(x: a.x, y: a.y))
             }
             .onEnded { _ in
                 if let drawn, drawn.width > 5, drawn.height > 5 {
@@ -116,11 +130,41 @@ struct FilmView: View {
     }
 }
 
+/// The scan as it arrives, from left to right as the film lies. The bar below moves with the edge of the picture.
+private struct LiveView: View {
+    let live: Workbench.Live, activity: Workbench.Activity
+
+    var body: some View {
+        let arriving = activity.step == .preview || activity.step == .picture, done = arriving ? live.share : activity.step == .infrared ? activity.progress ?? 0 : 1
+        let steady: Animation? = done == 0 ? nil : .linear(duration: Workbench.glance)
+        GeometryReader { space in
+            let width = max(min(space.size.width, (space.size.height - 28) * live.length), 1), height = width / live.length
+            VStack(spacing: 18) {
+                ZStack(alignment: .leading) {
+                    Rectangle().fill(.black.opacity(0.18))
+                    Image(decorative: live.image, scale: 1).resizable()
+                        .frame(width: height, height: width * live.covers).rotationEffect(.degrees(-90)).frame(width: width * live.covers, height: height)
+                        .frame(width: width, alignment: .leading)
+                        .mask(alignment: .leading) { Rectangle().frame(width: width * (arriving ? done : 1)).animation(steady, value: done) }
+                }.frame(width: width, height: height)
+                ZStack(alignment: .leading) {
+                    Rectangle().fill(.black.opacity(0.3))
+                    Rectangle().fill(Color.chosen).frame(width: width * done).animation(steady, value: done)
+                }.frame(width: width, height: 10)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .padding(24)
+        .accessibilityElement(children: .ignore).accessibilityLabel(Text(activity.text)).accessibilityValue(done.formatted(.percent.precision(.fractionLength(0))))
+    }
+}
+
 /// One frame: its picture, a tick if it is to be scanned, and handles while it is chosen.
 private struct FrameView: View {
     @Environment(Desk.self) private var desk
     @Environment(Workbench.self) private var bench
     let picture: Picture, number: Int, rect: CGRect, scale: Double
+    let seen: CGRect  // where the film lies that the small picture shows
     let moved: (Frame, Bool) -> Void
     @State private var start: Frame?
 
@@ -131,9 +175,10 @@ private struct FrameView: View {
             if !desk.asNegative, let image = bench.images[picture.id] {
                 let side = picture.look.turns % 2 != 0
                 Image(decorative: image, scale: 1).resizable()
-                    .frame(width: side ? rect.width : rect.height, height: side ? rect.height : rect.width)
+                    .frame(width: side ? seen.width : seen.height, height: side ? seen.height : seen.width)
                     .rotationEffect(.degrees(-90 - 90 * Double(picture.look.turns)))
-                    .frame(width: rect.width, height: rect.height)
+                    .position(x: seen.midX - rect.minX, y: seen.midY - rect.minY)
+                    .frame(width: rect.width, height: rect.height).clipped()
                     .opacity(picture.wanted || picture.scan != nil ? 1 : 0.35)
             }
             Rectangle().strokeBorder(chosen ? Color.chosen : .white.opacity(0.7), lineWidth: chosen ? 3 : 1)
@@ -218,12 +263,15 @@ extension Desk {
     func moveFrame(_ key: KeyEquivalent, resize: Bool) {
         let step = 0.25, way: (x: Double, y: Double) = [.leftArrow: (0, -step), .rightArrow: (0, step), .upArrow: (step, 0), .downArrow: (-step, 0)][key] ?? (0, 0)
         guard let selected, bench.roll?[selected]?.wanted == true else { return }
+        guard let film = bench.previewScan else { return }
         change("Move Frame") {
+            let old = $0.frame
             $0.frame.x += way.x
             if resize {  // the lower side on the screen is the left one on the glass
                 $0.frame.width = max($0.frame.width - way.x, 5)
                 $0.frame.height = max($0.frame.height + way.y, 5)
             } else { $0.frame.y += way.y }
+            $0.frame = film.held($0.frame, from: old)
         }
     }
 

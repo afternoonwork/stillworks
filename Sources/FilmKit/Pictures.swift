@@ -16,6 +16,15 @@ extension RawScan {
         return try readWithImageIO(url).scan.reduced(longest: longest)
     }
 
+    /// What has arrived of a scan that is still being written, small, or nil if there is nothing to show yet.
+    /// share: how much of the whole that is. length: the whole scan's length for a width of 1.
+    public static func arriving(_ url: URL, longest: Int = 1200) -> (scan: RawScan, share: Double, length: Double)? {
+        guard let file = RawFile(url, arriving: true) else { return nil }
+        let k = step(file.width, file.height, longest)
+        guard file.rows >= k, file.width >= k else { return nil }
+        return (file.scan(every: k, quick: true), Double(file.rows) / Double(file.height), Double(file.height) / Double(file.width))
+    }
+
     static func readWithImageIO(_ url: URL) throws -> (scan: RawScan, dpi: Double) {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
               let image = CGImageSourceCreateImageAtIndex(source, 0, nil), let data = image.dataProvider?.data,

@@ -1,5 +1,6 @@
 /* Window */
 "Film" = "Film";
+"Scans" = "Scans";
 "Pictures" = "Bilder";
 "View" = "Ansicht";
 "Preview" = "Vorschau";
@@ -12,18 +13,17 @@
 "Stop" = "Stoppen";
 
 /* Rolls */
-"Start Over" = "Neu beginnen";
+"Next Scans" = "Nächste Scans";
 "Delete the current scans and begin with other film. For more pictures from the same roll, put them in and choose Preview." = "Die aktuellen Scans löschen und mit anderem Film beginnen. Für weitere Bilder derselben Rolle: einlegen und auf „Vorschau“ klicken.";
 "1 picture is not exported yet" = "1 Bild wurde noch nicht exportiert";
 "%lld pictures are not exported yet" = "%lld Bilder wurden noch nicht exportiert";
-"Stillworks deletes its scans when you start over or close the app. Pictures and changes that you have not exported will be lost. Exported files stay." = "Stillworks löscht die Scans, wenn du neu beginnst oder die App schließt. Bilder und Änderungen, die du nicht exportiert hast, gehen verloren. Exportierte Dateien bleiben erhalten.";
+"Stillworks deletes its scans when you go on to the next scans or close the app. Pictures and changes that you have not exported will be lost. Exported files stay." = "Stillworks löscht die Scans, wenn du zu den nächsten Scans übergehst oder die App schließt. Bilder und Änderungen, die du nicht exportiert hast, gehen verloren. Exportierte Dateien bleiben erhalten.";
 "Delete Scans" = "Scans löschen";
 "Can be changed until the first picture is scanned" = "Kann geändert werden, solange noch kein Bild gescannt ist";
 "Colour negative" = "Farbnegativ";
 "Black and white negative" = "Schwarzweißnegativ";
 "Slide" = "Dia";
 "Cancel" = "Abbrechen";
-"Scans %@" = "Scans %@";
 
 /* Scanner */
 "Scanner" = "Scanner";
@@ -31,11 +31,7 @@
 "Plug it in and switch it on." = "Schließe ihn an und schalte ihn ein.";
 "Connecting to %@…" = "Verbinden mit %@ …";
 "Try Again" = "Erneut versuchen";
-"Tested by us" = "Von uns getestet";
-"Confirmed by users" = "Von Nutzern bestätigt";
-"Should work, not tested yet" = "Sollte funktionieren, noch nicht getestet";
 "Works with limits" = "Funktioniert mit Einschränkungen";
-"Not supported" = "Nicht unterstützt";
 
 /* What is happening */
 "Stopping…" = "Wird gestoppt …";
@@ -87,9 +83,9 @@
 
 /* Pictures */
 "No scans yet" = "Noch keine Scans";
-"Switch to Film and scan the pictures you want." = "Wechsle zu „Film“ und scanne die gewünschten Bilder.";
+"Switch to Preview and scan the pictures you want." = "Wechsle zu „Vorschau“ und scanne die gewünschten Bilder.";
 "Click something that was grey or white. Press Esc to cancel." = "Klicke auf etwas Graues oder Weißes. Zum Abbrechen Esc drücken.";
-"Drag the sides or use the arrow keys, with Shift to move outwards. Press Return when you are done." = "Ziehe an den Kanten oder verwende die Pfeiltasten, mit Umschalttaste nach außen. Drücke Return, wenn du fertig bist.";
+"Drag the sides or use the arrow keys, with Shift to move outwards. Click outside or press Return when you are done." = "Ziehe an den Kanten oder verwende die Pfeiltasten, mit Umschalttaste nach außen. Klicke zum Abschließen außerhalb oder drücke Return.";
 "Picture" = "Bild";
 "Light" = "Licht";
 "Colour" = "Farbe";
@@ -97,8 +93,8 @@
 "Contrast" = "Kontrast";
 "Shadows" = "Schatten";
 "Highlights" = "Lichter";
-"Warmth" = "Wärme";
-"Magenta" = "Magenta";
+"Temp" = "Temperatur";
+"Tint" = "Tönung";
 "Pick Grey" = "Graupunkt wählen";
 "Correct the colours by clicking something that was grey or white" = "Klicke auf etwas Graues oder Weißes, um die Farben zu korrigieren";
 "Turn" = "Drehen";
@@ -133,6 +129,8 @@
 /* Menus */
 "Fit to Window" = "An Fenster anpassen";
 "Actual Size" = "Originalgröße";
+"Zoom In" = "Vergrößern";
+"Zoom Out" = "Verkleinern";
 "Scan Pictures" = "Bilder scannen";
 "Connect Scanner" = "Scanner verbinden";
 "Licences" = "Lizenzen";

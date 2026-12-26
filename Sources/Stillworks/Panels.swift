@@ -71,8 +71,8 @@ struct PicturePanel: View {
                 }
                 if scan.roll.kind != .blackWhite {
                     Section("Colour") {
-                        Control("Warmth", picture, \.temperature)
-                        Control("Magenta", picture, \.tint)
+                        Control("Temp", picture, \.temperature)
+                        Control("Tint", picture, \.tint)
                         Button("Pick Grey") { desk.pointing = .neutral }.help("Correct the colours by clicking something that was grey or white")
                     }
                 }

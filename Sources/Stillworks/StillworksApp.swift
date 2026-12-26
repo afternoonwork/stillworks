@@ -50,12 +50,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let bench: Workbench
     var mode = Mode.film
     var selected: Picture.ID?
-    var pointing: Pointing?  // the next click picks a place
-    var cropping = false { didSet { if cropping { zoomed = false } } }
-    var zoomed = false
+    var pointing: Pointing? { didSet { spot = nil } }  // the next click picks a place
+    var spot: CGPoint?  // under the mouse while grey is picked, in shares of the picture
+    var cropping = false { didSet { if cropping != oldValue { zoom = nil } } }
+    var zoom: Double?  // pixels on the screen for one of the scan, nil fits the picture into the window
+    var zoomed: Bool { get { zoom != nil } set { zoom = newValue ? 1 : nil } }
+    @ObservationIgnored var fit = 1.0  // the zoom that fits
     var asNegative = false
     var exporting = false
-    var name = Desk.today  // of the exported files
+    var name = ""  // of the exported files, before their number
     @ObservationIgnored var openWindow: (() -> Void)?
 
     /// Scans are kept here only until the next roll begins or Stillworks is closed.
@@ -85,7 +88,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func newRoll() {
         guard bench.activity == nil, mayDelete() else { return }
         do { try bench.newRoll(in: place) } catch { bench.problem = error }
-        (mode, selected, pointing, cropping, zoomed, name) = (.film, nil, nil, false, false, Desk.today)
+        (mode, selected, pointing, cropping, zoomed, name) = (.film, nil, nil, false, false, "")
     }
 
     /// Empties the working folder before the app closes. False if the user wants to stay.
@@ -119,14 +122,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private static func askInFront(_ count: Int) -> Answer {
         let alert = NSAlert()
         alert.messageText = count == 1 ? String(localized: "1 picture is not exported yet") : String(localized: "\(count) pictures are not exported yet")
-        alert.informativeText = String(localized: "Stillworks deletes its scans when you start over or close the app. Pictures and changes that you have not exported will be lost. Exported files stay.")
+        alert.informativeText = String(localized: "Stillworks deletes its scans when you go on to the next scans or close the app. Pictures and changes that you have not exported will be lost. Exported files stay.")
         alert.addButton(withTitle: String(localized: "Export…"))
         alert.addButton(withTitle: String(localized: "Cancel")).keyEquivalent = "\u{1b}"
         alert.addButton(withTitle: String(localized: "Delete Scans")).hasDestructiveAction = true
         return switch alert.runModal() { case .alertFirstButtonReturn: .export; case .alertThirdButtonReturn: .delete; default: .cancel }
     }
-
-    private static var today: String { String(localized: "Scans \(Date.now.formatted(.iso8601.year().month().day()))") }
 
     /// The pictures that the arrow keys go through.
     var shown: [Picture] { mode == .film ? bench.currentStrip?.pictures ?? [] : bench.roll?.pictures.filter { $0.scan != nil } ?? [] }
