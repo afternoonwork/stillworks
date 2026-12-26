@@ -90,6 +90,68 @@ import Testing
         }
     }
 
+    /// The longest time in ms that the main thread did not answer, which is how long the window stands still.
+    private func longestPause(_ work: () async throws -> Void) async rethrows -> Double {
+        let clock = ContinuousClock()
+        var longest = Duration.zero, last = clock.now
+        let beat = Task { @MainActor in
+            while !Task.isCancelled {
+                longest = max(longest, clock.now - last)
+                last = clock.now
+                try? await Task.sleep(for: .milliseconds(1))
+            }
+        }
+        try await work()
+        longest = max(longest, clock.now - last)
+        beat.cancel()
+        return longest / .milliseconds(1)
+    }
+
+    @Test func theWindowNeverStandsStill() async throws {
+        let folder = try roll("Long", 36, 26, 38, dpi: 1200), w = Workbench()
+        func until(_ count: Int) async throws { while w.images.count < count { try await Task.sleep(for: .milliseconds(1)) } }
+        func check(_ name: String, _ work: () async throws -> Void) async rethrows {
+            let pause = try await longestPause(work)
+            print(String(format: "SPEED pause while %@: %.0f ms (target 50)", name, pause))
+            #expect(pause < 50, "\(name)")
+        }
+        try await check("opening a roll of 36") { try w.open(folder); try await until(36) }
+        let all = try #require(w.roll?.pictures)
+        try await check("changing all 36 pictures") {
+            for i in 0..<20 { w.change(all.map { var p = $0; p.look.exposure = Double(i) / 40; return p }, "Light"); try await Task.sleep(for: .milliseconds(16)) }
+        }
+        await check("exporting") { _ = await w.export(all.prefix(6).map(\.id), as: Export(), to: self.home) }
+        w.close()
+        let one = Workbench(device: Sample.scanner())
+        try one.create(home.appendingPathComponent("New"), kind: .colour)
+        one.set(\.dpi, 600)
+        await check("looking at the film") { await one.preview() }
+        await check("scanning with dust") { await one.scanPictures() }
+        #expect(one.problem == nil)
+        one.close()
+    }
+
+    @Test func aLongSessionNeedsNoMoreMemory() async throws {
+        let folder = try roll("Session", 12, 26, 38, dpi: 1200), w = Workbench()
+        func work() async throws {
+            try w.open(folder)
+            while w.images.count < 12 { try await Task.sleep(for: .milliseconds(1)) }
+            for (i, p) in w.roll!.pictures.enumerated() {
+                w.change(p.id, "Light") { $0.look.exposure = Double(i) / 20 }
+                _ = await w.image(w.roll![p.id]!, full: true)
+            }
+            w.close()
+        }
+        for _ in 0..<3 { try await work() }
+        let watch = MemoryWatch()
+        for _ in 0..<15 { try await work() }
+        try await Task.sleep(for: .seconds(0.5))
+        let more = watch.now
+        _ = watch.stop()
+        print(String(format: "SPEED a long session, 180 pictures: %.0f MB more (target 30)", more))
+        #expect(more < 30)
+    }
+
     @Test func aLargePicture() async throws {
         let folder = try roll("6x6", 1, 58, 58, dpi: 2400), document = try folder.load(), picture = document.pictures[0], room = Darkroom()
         try await measure("6x6 at 2400 dpi, actual size", under: 400, memory: 350) { _ = try await room.image(picture, in: folder, full: true) }
@@ -115,6 +177,7 @@ final class MemoryWatch: @unchecked Sendable {
             }
         }
     }
+    var now: Double { Self.now - start }
     func stop() -> Double { lock.withLock { done = true; return max(most, Self.now - start) } }
 
     private static var now: Double {

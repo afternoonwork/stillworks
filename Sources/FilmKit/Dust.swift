@@ -36,7 +36,7 @@ public struct Dust: Sendable {
             let p = fit.infrared(Float(x), Float(y)), i = min(max(Int(p.0), 0), light.width - 1), j = min(max(Int(p.1), 0), light.height - 1)
             if x < edge || y < edge || x >= w - edge || y >= h - edge || holder.x[i] || holder.y[j] { bad[y * w + x] = false }
         } }
-        scan = Self.repaired(raw, bad, w, f)
+        scan = Self.repaired(raw, bad, w, f, dpi: dpi)
         share = Double(bad.count { $0 }) / Double((w - 2 * edge) * (h - 2 * edge))
         quality = Double(fit.quality)
     }
@@ -174,10 +174,10 @@ public struct Dust: Sendable {
     }
 
     /// Fills the marked places from their clean surroundings and borrows film grain from beside. bad is f times smaller than the scan.
-    private static func repaired(_ raw: RawScan, _ bad: [Bool], _ badWidth: Int, _ f: Int) -> RawScan {
+    private static func repaired(_ raw: RawScan, _ bad: [Bool], _ badWidth: Int, _ f: Int, dpi: Int) -> RawScan {
         let places = bad.indices.filter { bad[$0] }, badHeight = bad.count / badWidth
         guard !places.isEmpty else { return raw }
-        let near = Bell(sigma: 2), wider = [2, 4, 8, 16, 32, 64, 128].map(Bell.init)
+        let size = max(2, dpi / 1200), near = Bell(sigma: size), wider = [2, 4, 8, 16, 32, 64, 128].map(Bell.init)
         func isBad(_ x: Int, _ y: Int) -> Bool { x / f < badWidth && y / f < badHeight && bad[y / f * badWidth + x / f] }
         func pixel(_ x: Int, _ y: Int) -> SIMD3<Float> {
             let at = 3 * (y * raw.width + x)
@@ -199,9 +199,9 @@ public struct Dust: Sendable {
                 for bell in wider {  // from the nearest clean surroundings if there are enough
                     if let mean = bell.mean(x, y, raw.width, raw.height, pixel, clean: { !isBad($0, $1) }) { v = mean; break }
                 }
-                let beside = x >= 24 ? x - 24 : x + 24
-                if beside < raw.width, !isBad(beside, y) {
-                    var g = grain(beside, y)
+                let far = 12 * size, around = [(-far, 0), (far, 0), (0, -far), (0, far), (-3 * far, 0), (3 * far, 0)].lazy.map { (x: x + $0.0, y: y + $0.1) }
+                if let beside = around.first(where: { $0.x >= 0 && $0.y >= 0 && $0.x < raw.width && $0.y < raw.height && !isBad($0.x, $0.y) }) {
+                    var g = grain(beside.x, beside.y)
                     g.replace(with: 0, where: abs(g) .>= limit)
                     v *= 1 + g
                 }
