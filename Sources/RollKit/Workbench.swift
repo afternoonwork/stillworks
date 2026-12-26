@@ -57,6 +57,9 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
     /// Connects whenever a scanner is plugged in, as long as this runs.
     public func watchScanners() async {
         for await _ in USB.changes() {
+            while activity != nil {  // a scan that loses its scanner ends first
+                guard (try? await Task.sleep(for: .seconds(0.5))) != nil else { return }
+            }
             let found = USB.scanners().first
             if let now = device as? FilmScanner {
                 if now.known == found { continue }

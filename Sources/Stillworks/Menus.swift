@@ -29,6 +29,9 @@ struct Menus: Commands {
             Button("Scan Pictures") { Task { await desk.scan() } }.keyboardShortcut(.return).disabled(!idle || bench.device == nil || bench.toScan.isEmpty)
             Button("Stop") { bench.stop() }.keyboardShortcut(".").disabled(bench.activity == nil)
             Divider()
+            Button("Add Frame") { desk.addFrame() }.keyboardShortcut("f", modifiers: [.command, .option]).disabled(!idle || desk.mode != .film || bench.previewScan == nil)
+            Button("Remove Frame") { desk.removeFrame() }.disabled(!idle || desk.mode != .film || desk.selected == nil)
+            Divider()
             Button("Connect Scanner") { Task { await bench.connect() } }.disabled(bench.activity != nil || bench.device != nil)
         }
         CommandMenu("Picture") {

@@ -139,6 +139,17 @@ import Testing
         #expect(desk.selected == all.first)
         for _ in 0..<20 { desk.step(1) }
         #expect(desk.selected == all.last)
+        desk.addFrame()
+        let new = try #require(desk.selected), frame = try #require(desk.bench.roll?[new]?.frame)
+        #expect(!all.contains(new) && frame.width > 20 && frame.y >= 0)
+        desk.moveFrame(.rightArrow, resize: false)
+        desk.moveFrame(.rightArrow, resize: true)
+        desk.moveFrame(.downArrow, resize: true)
+        let moved = try #require(desk.bench.roll?[new]?.frame)
+        #expect(abs(moved.y - frame.y - 0.25) < 1e-9 && abs(moved.height - frame.height - 0.25) < 1e-9)
+        #expect(abs(moved.width - frame.width - 0.25) < 1e-9 && abs(moved.x + moved.width - frame.x - frame.width) < 1e-9)  // the upper side stays
+        desk.removeFrame()
+        #expect(desk.shown.map(\.id) == all && desk.selected == all.last)
         desk.show(.pictures)
         #expect(desk.selected == nil)  // nothing scanned yet
         try await look("13-no-scans")

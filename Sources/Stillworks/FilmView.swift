@@ -64,12 +64,12 @@ struct FilmView: View {
             }
             .focusable().focusEffectDisabled().focused($focused).onAppear { focused = true }
             .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow]) { press in
-                press.modifiers.contains(.option) ? move(press.key) : desk.step(press.key == .leftArrow || press.key == .upArrow ? -1 : 1)
+                press.modifiers.contains(.option) ? desk.moveFrame(press.key, resize: press.modifiers.contains(.shift)) : desk.step(press.key == .leftArrow || press.key == .upArrow ? -1 : 1)
                 return .handled
             }
             .onKeyPress(.space) { desk.change("Choose Pictures") { $0.wanted.toggle() }; return .handled }
             .onKeyPress(.escape) { desk.pointing = nil; return .handled }
-            .onDeleteCommand { remove() }
+            .onDeleteCommand { desk.removeFrame() }
         } else if bench.currentStrip != nil {
             ProgressView().controlSize(.large)
         } else {
@@ -78,18 +78,6 @@ struct FilmView: View {
                 Text(bench.device == nil ? "Switch the scanner on. Stillworks finds it by itself." : "Put the film into the holder and choose Preview.")
             }.foregroundStyle(.white)
         }
-    }
-
-    private func move(_ key: KeyEquivalent) {
-        let step = 0.25, way: (x: Double, y: Double) = [.leftArrow: (0, -step), .rightArrow: (0, step), .upArrow: (step, 0), .downArrow: (-step, 0)][key]!
-        guard let id = desk.selected, bench.roll?[id]?.wanted == true else { return }
-        desk.change("Move Frame") { $0.frame.x += way.x; $0.frame.y += way.y }
-    }
-
-    private func remove() {
-        guard let id = desk.selected else { return }
-        desk.step(1)
-        bench.remove(id, String(localized: "Remove Frame"))
     }
 
     private func click(_ place: CGPoint, _ table: Table) {
@@ -213,4 +201,41 @@ struct Hint: View {
     let text: LocalizedStringKey
     init(_ text: LocalizedStringKey) { self.text = text }
     var body: some View { Text(text).padding(.horizontal, 14).padding(.vertical, 8).background(.regularMaterial, in: .capsule).padding(.top, 12) }
+}
+
+extension Desk {
+    /// Moves the chosen frame by a quarter of a millimetre the way the arrow points on the screen, or moves only its right or lower side.
+    func moveFrame(_ key: KeyEquivalent, resize: Bool) {
+        let step = 0.25, way: (x: Double, y: Double) = [.leftArrow: (0, -step), .rightArrow: (0, step), .upArrow: (step, 0), .downArrow: (-step, 0)][key] ?? (0, 0)
+        guard let selected, bench.roll?[selected]?.wanted == true else { return }
+        change("Move Frame") {
+            $0.frame.x += way.x
+            if resize {  // the lower side on the screen is the left one on the glass
+                $0.frame.width = max($0.frame.width - way.x, 5)
+                $0.frame.height = max($0.frame.height + way.y, 5)
+            } else { $0.frame.y += way.y }
+        }
+    }
+
+    /// A new frame of the usual size after the chosen or last one, or in the middle if there is none.
+    func addFrame() {
+        guard let film = bench.previewScan else { return }
+        let width = Double(film.raw.width) / film.mm, height = Double(film.raw.height) / film.mm
+        var frame = Frame(x: width / 2 - 12, y: height / 2 - 18, width: 24, height: 36)
+        if let near = shown.first(where: { $0.id == selected }) ?? shown.last {
+            frame = near.frame
+            frame.y += frame.height + 2
+            if frame.y + frame.height > height { frame.y = max(near.frame.y - frame.height - 2, 0) }
+        }
+        let new = Picture(frame: frame)
+        bench.add(new, String(localized: "Add Frame"))
+        selected = new.id
+    }
+
+    func removeFrame() {
+        guard let id = selected else { return }
+        step(1)
+        bench.remove(id, String(localized: "Remove Frame"))
+        if selected == id { selected = shown.last?.id }
+    }
 }

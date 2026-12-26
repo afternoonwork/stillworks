@@ -2,7 +2,7 @@
 
 A Mac app that brings old film scanners back to work: it finds the scanner, scans 35mm and medium format film, and turns negatives into finished pictures.
 
-**State:** in development, nothing to download yet. The scanner layer exists, the app itself does not.
+**State:** in development, nothing to download yet. The app runs from the preview to finished pictures and was used with one real scanner. What is tested and what is not: `docs/status.md`. Our targets for speed, usability and compliance: `docs/quality.md`.
 
 ## Build
 
@@ -10,9 +10,8 @@ Needs macOS 14 or newer and Apple's command line tools. Xcode is not needed.
 
 ```
 Scripts/build_sane.sh      # once: builds the scanner drivers for Intel and Apple silicon
-swift build
-swift test                 # no scanner needed, uses SANE's pretend scanner
-.build/debug/stillworks-cli abilities
+swift test -c release -Xswiftc -enable-testing      # no scanner needed, uses SANE's pretend scanner
+Scripts/build_app.sh       # dist/Stillworks.app for both processors
 ```
 
 ## Which scanners
