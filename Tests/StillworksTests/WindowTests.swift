@@ -322,8 +322,13 @@ import Testing
         try await look("35-film")
         guard !Self.recorded else { return }
         desk.selected = nil
-        try await click(CGPoint(x: 793, y: 254))  // the middle of the last frame above
-        try await until { desk.selected != nil }
+        // the film lies elsewhere on a small screen, so several places are tried
+        let content = try #require(window.contentView).bounds.size
+        search: for y in [0.32, 0.25, 0.4, 0.72] { for x in [0.6, 0.45, 0.3, 0.15] {
+            try await click(CGPoint(x: content.width * x, y: content.height * y))
+            if desk.selected != nil { break search }
+        } }
+        #expect(desk.selected != nil, "window \(content), mode \(desk.mode), live \(desk.bench.live != nil), frames \(desk.shown.count)")
     }
 
     @Test func zoomingKeepsThePlaceUnderTheMouse() {
