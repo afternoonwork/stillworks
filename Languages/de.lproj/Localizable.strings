@@ -91,6 +91,7 @@
 "This scanner has no infrared light to find dust." = "Dieser Scanner hat kein Infrarotlicht, um Staub zu finden.";
 "Clear film" = "Klarer Film";
 "No clear film was found. Without it the colours cannot be worked out." = "Es wurde kein klarer Film gefunden. Ohne ihn lassen sich die Farben nicht bestimmen.";
+"This scanner sees one picture at a time. For the best colours, first preview a piece of the film without a picture." = "Dieser Scanner sieht immer nur ein Bild. Für die besten Farben wähle zuerst Vorschau mit einem Stück Film ohne Bild.";
 "Point at Clear Film" = "Klaren Film zeigen";
 "The holder seems to cover part of a picture. Move the film a little and choose Preview again." = "Der Halter scheint einen Teil eines Bildes zu verdecken. Verschiebe den Film ein wenig und wähle noch einmal Vorschau.";
 

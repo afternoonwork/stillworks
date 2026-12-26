@@ -171,6 +171,16 @@ public struct FilmPreview: Sendable {
         return (0..<3).map { c in median(bright.map { $0[c] }) }
     }
 
+    /// Film scanners look at one picture at a time, without a holder around it.
+    public var single: Bool { Double(max(raw.width, raw.height)) < 50 * mm }
+
+    /// Light through the thinnest film in view: clear film if some shows, otherwise the darkest part of the picture, which comes close.
+    public func thinnestFilm() throws -> [Float] {
+        let light = empty.reduce(0, +) / 3, film = stride(from: 0, to: mean.count, by: 3).filter { mean[$0] > Self.dark * light && mean[$0] < Self.film * light }
+        guard film.count > 100 else { throw FilmError.noClearFilm }
+        return (0..<3).map { c in percentiles(film.map { Float(raw.values[3 * $0 + c]) }, [0.995])[0] }
+    }
+
     /// Clear film at a spot in mm that the user picked.
     public func clearFilm(x: Double, y: Double) throws -> [Float] {
         let xs = (Int((x - 0.5) * mm)..<Int((x + 0.5) * mm)).clamped(to: 0..<raw.width), ys = (Int((y - 0.5) * mm)..<Int((y + 0.5) * mm)).clamped(to: 0..<raw.height)
@@ -207,6 +217,9 @@ public struct FilmPreview: Sendable {
 
     /// The pictures on the film. wanted: their format, or nil to find it out. Half frames and panoramas are only looked for on request.
     public func frames(_ roll: Roll, wanted: FilmFormat? = nil) -> Found {
+        if single {
+            return Found(frames: [Frame(x: 0, y: 0, width: Double(raw.width) / mm, height: Double(raw.height) / mm)], format: .small)
+        }
         var out = Found()
         for o in openings {
             let one = o.medium ? loose(o, roll, wanted) : even(o, roll, wanted)

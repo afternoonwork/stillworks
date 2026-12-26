@@ -34,6 +34,17 @@ enum Sample {
         return (colour, infrared)
     }()
 
+    /// What a film scanner sees: one picture lying flat, or the clear film before it, with a sliver of the frame around the film.
+    static func one(picture: Bool) -> RecordedScanner {
+        let mm = dpi / 25.4, w = Int(37 * mm), h = Int(25 * mm), clear: [Float] = [27000, 12000, 7000]
+        var film = RawScan(width: w, height: h, channels: 3, values: [UInt16](repeating: 280, count: w * h * 3))
+        for y in 4..<h - 4 { for x in 4..<w - 4 { for c in 0..<3 {
+            let light = 0.5 + 0.35 * sin(Double(x) / mm / 5 + Double(c)) * cos(Double(y) / mm / 5)
+            film[x, y, c] = UInt16(picture ? clear[c] * Float(pow(10, -1.2 * light - 0.15)) : clear[c])
+        } } }
+        return RecordedScanner(film: film, dpi: dpi)
+    }
+
     static func scanner(dust: Bool = true, seconds: Double = 0) -> RecordedScanner {
         RecordedScanner(film: film.colour, infrared: dust ? film.infrared : nil, dpi: dpi, seconds: seconds)
     }
@@ -153,6 +164,27 @@ enum Sample {
         let id = try #require(w.roll?.pictures.first?.id)
         await w.pickNeutral(id, x: 0.4, y: 0.6, "Grey")
         #expect(w.roll?[id]?.look.temperature != 0)
+    }
+
+    @Test func aFilmScannerWithOnePictureInView() async throws {
+        let w = try await bench(Sample.one(picture: true))
+        let guess = try #require(w.currentStrip?.base)
+        #expect(w.problem == nil && w.toScan.count == 1 && w.previewScan?.single == true)
+        let thinnest = 27000 * Float(pow(10, -1.2 * 0.15 - 0.15))  // the darkest part of the drawn picture, as no clear film is in view
+        #expect(abs(guess[0] / thinnest - 1) < 0.05)
+        await w.scanPictures()
+        let scan = try #require(w.roll?.pictures.first?.scan), crop = scan.crop
+        #expect(w.problem == nil && w.roll?.pictures.first?.look.turns == 0)
+        #expect(crop.right - crop.left > 0.93 && crop.bottom - crop.top > 0.9)
+    }
+
+    @Test func clearFilmIsRememberedForTheNextPicture() async throws {
+        let first = try await bench(Sample.one(picture: false)), folder = try #require(first.folder)
+        first.close()
+        let w = Workbench(device: Sample.one(picture: true))
+        try w.open(folder)
+        await w.preview()
+        #expect(w.problem == nil && abs((w.currentStrip?.base?[0] ?? 0) - 27000) < 300)
     }
 
     @Test func foldersInUseAreRefused() async throws {

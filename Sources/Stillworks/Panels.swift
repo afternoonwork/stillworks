@@ -36,6 +36,9 @@ struct FilmPanel: View {
                 }
                 if let strip = bench.currentStrip {
                     Section("Clear film") {
+                        if bench.previewScan?.single == true && roll.kind != .slide {
+                            note("This scanner sees one picture at a time. For the best colours, first preview a piece of the film without a picture.")
+                        }
                         if strip.base == nil { note("No clear film was found. Without it the colours cannot be worked out.") }
                         Button("Point at Clear Film") { desk.pointing = .clearFilm }.disabled(roll.kind == .slide || bench.activity != nil)
                     }

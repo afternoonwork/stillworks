@@ -233,9 +233,10 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
             let name = folder.freeName("preview-") + ".tif", dpi = source.resolution(atLeast: 300)
             _ = try await scan(source, dpi, nil, to: folder.file(name))
             activity?.progress = nil
+            let known = roll?.strips.last?.base  // the same film, perhaps with more of it in view
             let (found, image, base) = try await offMain {
                 let raw = try RawScan.read(folder.file(name)).scan, found = FilmPreview(raw, dpi: Double(dpi), kind: kind)
-                return (found, try raw.onLightTable().image(), kind == .slide ? found.empty : try? found.clearFilm())
+                return (found, try raw.onLightTable().image(), Self.base(found, kind, known: known))
             }
             let new = Strip(preview: name, dpi: Double(dpi), empty: found.empty, base: base)
             // a strip that was only looked at gives way to the new one, its preview stays in the folder
@@ -245,6 +246,13 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
             (previewScan, previewImage) = (found, image)
             findFrames(roll?.format)
         }
+    }
+
+    /// Light through clear film, or nil if none shows. With one picture in view it is the thinnest film seen so far.
+    private nonisolated static func base(_ film: FilmPreview, _ kind: FilmKind, known: [Float]?) -> [Float]? {
+        if kind == .slide { return film.empty }
+        guard film.single else { return try? film.clearFilm() }
+        return [known, try? film.thinnestFilm()].compactMap(\.self).max { $0[0] < $1[0] }
     }
 
     public var toScan: [Picture] { currentStrip?.pictures.filter(\.wanted) ?? [] }

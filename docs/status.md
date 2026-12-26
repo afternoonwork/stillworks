@@ -21,7 +21,11 @@
 - Film must run along the long side of the glass. Bare film finds its frames only with its sprocket holes at the sides.
 - Panoramas of 65 mm are drawn from data sheets only and never tested.
 
+- Film scanners see one picture at a time. Their film view shows a flat picture on its side; the picture view shows it upright.
+- A driver that cannot switch its brightness curve off stretches a negative evenly, which the colour balance takes back. Slides from such a driver would be too light. The file `ScanRecord` says which it was (`straight`).
+
 ## Not tested
+- Film scanners: only a drawn picture was used.
 - Any other scanner. A real scanner on Apple silicon. The words of the drivers other than pixma.
 - Unplugging during a scan.
 - The app with a real scanner: so far only the command line tool has used one. The waiting for a scanner that was just switched on.
