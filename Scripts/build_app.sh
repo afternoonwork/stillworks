@@ -21,7 +21,7 @@ cp -R vendor/sane $app/Contents/Resources/sane
 cp Scripts/build_sane.sh Scripts/8800f-infrared.patch $app/Contents/Resources/sane/licences/  # how the drivers were built, from which source, and our change
 [[ -f dist/Stillworks.icns ]] || { swift Scripts/make_icon.swift dist/Stillworks.iconset && iconutil -c icns dist/Stillworks.iconset -o dist/Stillworks.icns }
 cp dist/Stillworks.icns $app/Contents/Resources/
-for language in Languages/*.lproj(N); do cp -R $language $app/Contents/Resources/; done
+for language in Localization/*.lproj(N); do cp -R $language $app/Contents/Resources/; done
 
 cat > $app/Contents/Info.plist <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -35,7 +35,7 @@ cat > $app/Contents/Info.plist <<PLIST
 <key>CFBundleShortVersionString</key><string>$version</string>
 <key>CFBundleVersion</key><string>$(git rev-list --count HEAD)</string>
 <key>CFBundleDevelopmentRegion</key><string>en</string>
-<key>CFBundleLocalizations</key><array><string>en</string>$(for l in Languages/*.lproj(N:t:r); do echo "<string>$l</string>"; done)</array>
+<key>CFBundleLocalizations</key><array><string>en</string>$(for l in Localization/*.lproj(N:t:r); do echo "<string>$l</string>"; done)</array>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>LSApplicationCategoryType</key><string>public.app-category.photography</string>
 <key>NSHighResolutionCapable</key><true/>

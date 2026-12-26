@@ -14,6 +14,10 @@ swift test -c release -Xswiftc -enable-testing      # no scanner needed, uses SA
 Scripts/build_app.sh       # dist/Stillworks.app for both processors
 ```
 
+## Languages
+
+English and German. The translations are in [`Localization`](Localization/README.md).
+
 ## Which scanners
 
 The list is `Sources/ScanKit/Resources/scanners.json`, made from the data of SANE 1.4.0 by `Scripts/make_scanner_list.py`. "tested" and "confirmed" come only from `Scripts/confirmed.json`, never from a guess. Tested so far: Canon CanoScan 8800F.

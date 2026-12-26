@@ -9,7 +9,7 @@ tests=$(find -L .build/release -maxdepth 1 -name '*PackageTests.xctest')
 app=.build/look/Look.app/Contents
 rm -rf .build/look && mkdir -p $app/MacOS $app/Resources
 cp $helper $app/MacOS/Look
-cp -R Languages/*.lproj $app/Resources/
+cp -R Localization/*.lproj $app/Resources/
 /usr/libexec/PlistBuddy -c "Add :CFBundleIdentifier string look" -c "Add :CFBundleExecutable string Look" -c "Add :CFBundleDevelopmentRegion string en" $app/Info.plist > /dev/null
 codesign --force --sign - .build/look/Look.app 2> /dev/null
 export DYLD_FRAMEWORK_PATH=$(dirname $(find $tools -name Testing.framework -maxdepth 6 | head -1)) DYLD_LIBRARY_PATH=$tools/Library/Developer/usr/lib

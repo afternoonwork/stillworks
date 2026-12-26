@@ -5,7 +5,7 @@ cd "${0:A:h}/.."
 out=.build/texts
 mkdir -p $out  # kept, because only changed files are written again
 swift build --target Stillworks --scratch-path .build/languages -Xswiftc -emit-localized-strings -Xswiftc -emit-localized-strings-path -Xswiftc $PWD/$out > $out/log.txt 2>&1 || { tail -20 $out/log.txt; exit 1 }
-python3 - $out Languages/*.lproj/Localizable.strings <<'PY'
+python3 - $out Localization/*.lproj/Localizable.strings <<'PY'
 import glob, json, os, plistlib, re, subprocess, sys
 used = set()
 for f in glob.glob(sys.argv[1] + "/*.stringsdata"):
