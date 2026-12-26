@@ -58,7 +58,7 @@ import Testing
         window.displayIfNeeded()
         let view = try #require((window.attachedSheet ?? window).contentView?.superview), picture = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))  // with its title bar, or the dialog in front
         view.cacheDisplay(in: view.bounds, to: picture)
-        #expect(picture.pixelsWide > 350)
+        #expect(picture.size.width >= 260)  // points, the same on every screen; an error message is the smallest
         guard let folder = Self.shots else { return }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try picture.representation(using: .png, properties: [:])?.write(to: folder.appendingPathComponent(name + ".png"))
