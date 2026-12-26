@@ -59,7 +59,7 @@ private struct MainButtons: View {
             Button("Preview") { Task { await bench.preview() } }
                 .help("Scan the whole film area quickly and find the pictures")
                 .disabled(bench.activity != nil || bench.device == nil)
-            Button(count == 1 ? "Scan 1 picture" : "Scan \(count) pictures") { Task { await bench.scanPictures() } }
+            Button(count == 0 ? "Scan Pictures" : count == 1 ? "Scan 1 picture" : "Scan \(count) pictures") { Task { await bench.scanPictures() } }
                 .buttonStyle(.borderedProminent)
                 .help("Scan the ticked pictures in full resolution")
                 .disabled(bench.activity != nil || bench.device == nil || count == 0)
