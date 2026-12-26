@@ -119,14 +119,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private static func askInFront(_ count: Int) -> Answer {
         let alert = NSAlert()
         alert.messageText = count == 1 ? String(localized: "1 picture is not exported yet") : String(localized: "\(count) pictures are not exported yet")
-        alert.informativeText = String(localized: "Stillworks deletes its scans when you start a new roll or close the app. Pictures and changes that you have not exported will be lost. Exported files stay.")
+        alert.informativeText = String(localized: "Stillworks deletes its scans when you start over or close the app. Pictures and changes that you have not exported will be lost. Exported files stay.")
         alert.addButton(withTitle: String(localized: "Export…"))
         alert.addButton(withTitle: String(localized: "Cancel")).keyEquivalent = "\u{1b}"
         alert.addButton(withTitle: String(localized: "Delete Scans")).hasDestructiveAction = true
         return switch alert.runModal() { case .alertFirstButtonReturn: .export; case .alertThirdButtonReturn: .delete; default: .cancel }
     }
 
-    private static var today: String { String(localized: "Roll \(Date.now.formatted(.iso8601.year().month().day()))") }
+    private static var today: String { String(localized: "Scans \(Date.now.formatted(.iso8601.year().month().day()))") }
 
     /// The pictures that the arrow keys go through.
     var shown: [Picture] { mode == .film ? bench.currentStrip?.pictures ?? [] : bench.roll?.pictures.filter { $0.scan != nil } ?? [] }

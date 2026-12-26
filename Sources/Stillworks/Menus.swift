@@ -9,7 +9,7 @@ struct Menus: Commands {
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
-            Button("New Roll") { desk.newRoll() }.keyboardShortcut("n").disabled(bench.activity != nil)
+            Button("Start Over") { desk.newRoll() }.keyboardShortcut("n").disabled(bench.activity != nil)
         }
         CommandGroup(replacing: .importExport) {
             Button("Export…") { desk.exporting = true }.keyboardShortcut("e").disabled(!idle || desk.mode != .pictures || desk.shown.isEmpty)

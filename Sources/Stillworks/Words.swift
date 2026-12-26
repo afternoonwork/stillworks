@@ -79,7 +79,7 @@ func explanation(_ error: any Error) -> Explanation {
         case .tooLittleDust, .noMatch, .resolution: Explanation("Dust cannot be removed from this scan", "The scan stays as it is.")
         }
     case let e as ScanError: scanExplanation(e)
-    case CocoaError.fileReadCorruptFile: Explanation("The last roll could not be opened", "Its scans are in the Trash.")
+    case CocoaError.fileReadCorruptFile: Explanation("The last scans could not be opened", "They are in the Trash.")
     case CocoaError.fileWriteOutOfSpace: Explanation("The disk is full", "Free up some space, then try again.")
     default: Explanation("That did not work", "\(error.localizedDescription)")
     }

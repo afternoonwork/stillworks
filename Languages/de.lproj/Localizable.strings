@@ -12,18 +12,18 @@
 "Stop" = "Stopp";
 
 /* Rolls */
-"New Roll" = "Neuer Film";
-"Start with the next film. The scans of this one are deleted." = "Mit dem nächsten Film beginnen. Die Scans von diesem werden gelöscht.";
+"Start Over" = "Neu beginnen";
+"Delete the current scans and begin with other film. For more pictures from the same roll, put them in and choose Preview." = "Die aktuellen Scans löschen und mit anderem Film beginnen. Für weitere Bilder derselben Rolle: einlegen und auf „Vorschau“ klicken.";
 "1 picture is not exported yet" = "1 Bild ist noch nicht exportiert";
 "%lld pictures are not exported yet" = "%lld Bilder sind noch nicht exportiert";
-"Stillworks deletes its scans when you start a new roll or close the app. Pictures and changes that you have not exported will be lost. Exported files stay." = "Stillworks löscht seine Scans, wenn du einen neuen Film beginnst oder die App schließt. Bilder und Änderungen, die du nicht exportiert hast, gehen verloren. Exportierte Dateien bleiben.";
+"Stillworks deletes its scans when you start over or close the app. Pictures and changes that you have not exported will be lost. Exported files stay." = "Stillworks löscht die Scans, wenn du neu beginnst oder die App schließt. Bilder und Änderungen, die du nicht exportiert hast, gehen verloren. Exportierte Dateien bleiben erhalten.";
 "Delete Scans" = "Scans löschen";
 "Can be changed until the first picture is scanned" = "Lässt sich ändern, bis das erste Bild gescannt ist";
 "Colour negative" = "Farbnegativ";
 "Black and white negative" = "Schwarzweißnegativ";
 "Slide" = "Dia";
 "Cancel" = "Abbrechen";
-"Roll %@" = "Film %@";
+"Scans %@" = "Scans %@";
 
 /* Scanner */
 "Scanner" = "Scanner";
@@ -150,8 +150,8 @@
 "Nothing was replaced. Choose another name or folder." = "Nichts wurde ersetzt. Wähle einen anderen Namen oder Ordner.";
 "Dust cannot be removed from this scan" = "Aus diesem Scan lässt sich kein Staub entfernen";
 "The scan stays as it is." = "Der Scan bleibt, wie er ist.";
-"The last roll could not be opened" = "Der letzte Film ließ sich nicht öffnen";
-"Its scans are in the Trash." = "Seine Scans liegen im Papierkorb.";
+"The last scans could not be opened" = "Die letzten Scans konnten nicht geöffnet werden";
+"They are in the Trash." = "Sie liegen im Papierkorb.";
 "The disk is full" = "Die Festplatte ist voll";
 "Free up some space, then try again." = "Schaffe Platz und versuche es dann noch einmal.";
 "A part of Stillworks is missing" = "Ein Teil von Stillworks fehlt";

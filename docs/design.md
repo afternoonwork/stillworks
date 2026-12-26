@@ -4,7 +4,7 @@
 
 ## Window
 ```
-┌ New Roll   toolbar: [Film | Pictures]   Preview   Scan 7 ┬ Settings ┐
+┌ Start Over  toolbar: [Film | Pictures]  Preview   Scan 7 ┬ Settings ┐
 │                                                          │ scanner  │
 │   Film:      the holder with frames to move              │ film     │
 │   Pictures:  one picture large, the strip below          │ sliders  │

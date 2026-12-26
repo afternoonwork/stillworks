@@ -24,8 +24,8 @@ struct MainWindow: View {
             .navigationTitle("Stillworks")
             .toolbar {
                 ToolbarItem(placement: .navigation) {
-                    Button("New Roll") { desk.newRoll() }
-                        .help("Start with the next film. The scans of this one are deleted.")
+                    Button("Start Over") { desk.newRoll() }
+                        .help("Delete the current scans and begin with other film. For more pictures from the same roll, put them in and choose Preview.")
                         .disabled(bench.activity != nil || bench.roll?.strips.isEmpty == true)
                 }
                 ToolbarItem(placement: .principal) {
