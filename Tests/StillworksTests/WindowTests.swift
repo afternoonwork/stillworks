@@ -320,10 +320,10 @@ import Testing
 
         desk.show(.film)
         try await look("35-film")
-        let p = desk.shown[2]
+        guard !Self.recorded else { return }
         desk.selected = nil
-        try await click(CGPoint(x: 780, y: 300))
-        #expect(desk.selected != nil || Self.recorded, "\(p.frame)")
+        try await click(CGPoint(x: 793, y: 254))  // the middle of the last frame above
+        try await until { desk.selected != nil }
     }
 
     @Test func zoomingKeepsThePlaceUnderTheMouse() {
