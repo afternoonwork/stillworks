@@ -97,6 +97,16 @@ import Testing
         try await look("8-changed")
         desk.cropping = true
         try await look("9-crop")
+        func crop() throws -> Crop { try #require(desk.bench.roll?[pictures[1].id].flatMap { $0.crop ?? $0.scan?.crop }) }
+        let start = try crop()
+        for key in [KeyEquivalent.leftArrow, .rightArrow, .upArrow, .downArrow] { desk.pushCrop(key, out: false) }
+        let smaller = try crop()
+        #expect(smaller.left > start.left && smaller.top > start.top && smaller.right < start.right && smaller.bottom < start.bottom)
+        for key in [KeyEquivalent.leftArrow, .rightArrow, .upArrow, .downArrow] { desk.pushCrop(key, out: true) }
+        let back = try crop()
+        #expect(abs(back.left - start.left) < 1e-9 && abs(back.bottom - start.bottom) < 1e-9)
+        for _ in 0..<400 { desk.pushCrop(.leftArrow, out: false); desk.pushCrop(.downArrow, out: false) }
+        #expect(try crop().right > crop().left && crop().bottom > crop().top)
         desk.cropping = false
         desk.zoomed = true
         try await look("10-actual-size")

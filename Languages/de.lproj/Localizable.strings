@@ -99,7 +99,7 @@
 "No scans yet" = "Noch keine Scans";
 "Choose Film, then scan the pictures you want." = "Wähle Film und scanne dann die gewünschten Bilder.";
 "Click something that was grey or white." = "Klicke auf etwas, das grau oder weiß war.";
-"Pull the sides. Press Return when it fits." = "Ziehe an den Seiten. Drücke Return, wenn es passt.";
+"Pull the sides or push them with the arrow keys, outwards with Shift. Press Return when it fits." = "Ziehe an den Seiten oder schiebe sie mit den Pfeiltasten, mit Umschalt nach außen. Drücke Return, wenn es passt.";
 "Picture" = "Bild";
 "Light" = "Licht";
 "Colour" = "Farbe";

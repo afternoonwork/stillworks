@@ -20,8 +20,10 @@ struct PicturesView: View {
                 row
             }
             .focusable().focusEffectDisabled().focused($focused).onAppear { focused = true }
-            .onKeyPress(keys: [.leftArrow, .upArrow]) { _ in desk.step(-1); return .handled }
-            .onKeyPress(keys: [.rightArrow, .downArrow]) { _ in desk.step(1); return .handled }
+            .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow]) { press in
+                if desk.cropping { desk.pushCrop(press.key, out: press.modifiers.contains(.shift)) } else { desk.step(press.key == .leftArrow || press.key == .upArrow ? -1 : 1) }
+                return .handled
+            }
             .onKeyPress(.space) { desk.zoomed.toggle(); return .handled }
             .onKeyPress(.return) { desk.cropping = false; return .handled }
             .onKeyPress(.escape) { (desk.pointing, desk.cropping, desk.zoomed) = (nil, false, false); return .handled }
@@ -75,7 +77,7 @@ private struct LargePicture: View {
         .overlay { if desk.zoomed && special == nil { ProgressView().controlSize(.large) } }
         .safeAreaInset(edge: .top, spacing: 0) {
             if desk.pointing == .neutral { Hint("Click something that was grey or white.") }
-            if desk.cropping { Hint("Pull the sides. Press Return when it fits.") }
+            if desk.cropping { Hint("Pull the sides or push them with the arrow keys, outwards with Shift. Press Return when it fits.") }
         }
         .onChange(of: [desk.zoomed, desk.cropping]) { special = nil }
         .task(id: Wish(picture: picture, full: desk.zoomed, cropping: desk.cropping)) {
@@ -106,16 +108,9 @@ private struct CropFrame: View {
     let picture: Picture
     @State private var live: CGRect?
 
-    /// The crop as a rectangle in the shown picture, in shares of its size.
-    private var rect: CGRect {
-        guard let c = picture.crop ?? picture.scan?.crop else { return CGRect(x: 0, y: 0, width: 1, height: 1) }
-        let a = Crop().shown(c.left, c.top, picture.look), b = Crop().shown(c.right, c.bottom, picture.look)
-        return CGRect(x: min(a.x, b.x), y: min(a.y, b.y), width: abs(a.x - b.x), height: abs(a.y - b.y))
-    }
-
     var body: some View {
         GeometryReader { space in
-            let r = live ?? rect, w = space.size.width, h = space.size.height
+            let r = live ?? picture.cropShown, w = space.size.width, h = space.size.height
             Path { $0.addRect(CGRect(origin: .zero, size: space.size)); $0.addRect(CGRect(x: r.minX * w, y: r.minY * h, width: r.width * w, height: r.height * h)) }
                 .fill(.black.opacity(0.55), style: FillStyle(eoFill: true)).allowsHitTesting(false)
             Rectangle().strokeBorder(.white, lineWidth: 1.5).contentShape(.rect)
@@ -138,14 +133,45 @@ private struct CropFrame: View {
 
     private func pull(_ size: CGSize, _ edit: @escaping (inout CGRect, Double, Double) -> Void) -> some Gesture {
         func changed(_ way: CGSize) -> CGRect {
-            var r = rect
+            var r = picture.cropShown
             edit(&r, way.width / size.width, way.height / size.height)
             return r
         }
         return DragGesture(minimumDistance: 1, coordinateSpace: .global).onChanged { live = changed($0.translation) }.onEnded {
-            let r = changed($0.translation), a = Crop().inScan(r.minX, r.minY, picture.look), b = Crop().inScan(r.maxX, r.maxY, picture.look)
-            bench.change(picture.id, String(localized: "Crop")) { $0.crop = Crop(left: min(a.x, b.x), top: min(a.y, b.y), right: max(a.x, b.x), bottom: max(a.y, b.y)) }
+            let r = changed($0.translation)
+            bench.change(picture.id, String(localized: "Crop")) { $0.cropShown = r }
             live = nil
+        }
+    }
+}
+
+private extension Picture {
+    /// The crop as a rectangle in the whole scan as it is shown, in shares of its size.
+    var cropShown: CGRect {
+        get {
+            let c = crop ?? scan?.crop ?? Crop(), a = Crop().shown(c.left, c.top, look), b = Crop().shown(c.right, c.bottom, look)
+            return CGRect(x: min(a.x, b.x), y: min(a.y, b.y), width: abs(a.x - b.x), height: abs(a.y - b.y))
+        }
+        set {
+            let a = Crop().inScan(newValue.minX, newValue.minY, look), b = Crop().inScan(newValue.maxX, newValue.maxY, look)
+            crop = Crop(left: min(a.x, b.x), top: min(a.y, b.y), right: max(a.x, b.x), bottom: max(a.y, b.y))
+        }
+    }
+}
+
+extension Desk {
+    /// Moves one side of the crop the way the arrow points: inwards the side behind it, outwards the side ahead.
+    func pushCrop(_ key: KeyEquivalent, out: Bool) {
+        change("Crop") {
+            let r = $0.cropShown, step = 0.005
+            var (left, right, top, bottom) = (r.minX, r.maxX, r.minY, r.maxY)
+            switch key {
+            case .leftArrow: if out { left = max(left - step, 0) } else { right = max(right - step, left + 0.05) }
+            case .rightArrow: if out { right = min(right + step, 1) } else { left = min(left + step, right - 0.05) }
+            case .upArrow: if out { top = max(top - step, 0) } else { bottom = max(bottom - step, top + 0.05) }
+            default: if out { bottom = min(bottom + step, 1) } else { top = min(top + step, bottom - 0.05) }
+            }
+            $0.cropShown = CGRect(x: left, y: top, width: right - left, height: bottom - top)
         }
     }
 }

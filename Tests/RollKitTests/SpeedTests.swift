@@ -102,7 +102,7 @@ import Testing
 }
 
 /// Follows the memory of this program until it is stopped.
-private final class MemoryWatch: @unchecked Sendable {
+final class MemoryWatch: @unchecked Sendable {
     private let lock = NSLock(), start = MemoryWatch.now
     private var most = 0.0, done = false
 

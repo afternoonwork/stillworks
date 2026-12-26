@@ -5,7 +5,7 @@ import Testing
 @testable import RollKit
 
 /// A whole roll with the scanner on the desk and the film that lies in it. Never cancels, so it cannot leave the scanner stuck.
-/// STILLWORKS_SCANNER=<new folder for the roll> [STILLWORKS_KIND=colour] [STILLWORKS_DPI=1200]
+/// STILLWORKS_SCANNER=<new folder for the roll> [STILLWORKS_KIND=colour] [STILLWORKS_DPI=1200] [STILLWORKS_PICTURES=1]
 @MainActor @Suite(.enabled(if: ProcessInfo.processInfo.environment["STILLWORKS_SCANNER"] != nil)) struct RealScannerTests {
     @Test func aWholeRoll() async throws {
         let given = ProcessInfo.processInfo.environment, folder = URL(fileURLWithPath: given["STILLWORKS_SCANNER"]!)
@@ -23,13 +23,15 @@ import Testing
         try await step("preview") { await w.preview() }
         print("REAL found \(w.toScan.count) pictures, format \(String(describing: w.currentStrip?.format)), clear film \(String(describing: w.currentStrip?.base))")
         try #require(!w.toScan.isEmpty)
-        let count = w.toScan.count
+        if let most = given["STILLWORKS_PICTURES"].flatMap(Int.init) { w.change(w.toScan.dropFirst(most).map { var p = $0; p.wanted = false; return p }, "Leave out") }
+        let count = w.toScan.count, watch = MemoryWatch()
         try await step("scan \(count) pictures") { await w.scanPictures() }
         #expect(w.toScan.isEmpty && w.roll?.pictures.count { $0.scan != nil } == count)
         for p in w.roll?.pictures ?? [] { print("REAL \(p.scan?.file ?? "-"): clean \(p.scan?.clean ?? "no, \(String(describing: p.scan?.dustLeft))")") }
         let target = folder.appendingPathComponent("Finished")
         try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
         try await step("export") { #expect(await w.export(w.roll?.pictures.map(\.id) ?? [], as: Export(), to: target).count == count) }
+        print(String(format: "REAL most memory: %.0f MB", watch.stop()))
         w.close()
     }
 }
