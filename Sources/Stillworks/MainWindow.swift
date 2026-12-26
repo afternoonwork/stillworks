@@ -24,14 +24,14 @@ struct MainWindow: View {
             .navigationTitle("Stillworks")
             .toolbar {
                 ToolbarItem(placement: .navigation) {
-                    Button("Start Over") { desk.newRoll() }
+                    Button("Next Scans") { desk.newRoll() }
                         .help("Delete the current scans and begin with other film. For more pictures from the same roll, put them in and choose Preview.")
                         .disabled(bench.activity != nil || bench.roll?.strips.isEmpty == true)
                 }
                 ToolbarItem(placement: .principal) {
                     Picker("View", selection: Binding { desk.mode } set: { desk.show($0) }) {
-                        Text("Film").tag(Desk.Mode.film)
-                        Text("Pictures").tag(Desk.Mode.pictures)
+                        Text("Preview").tag(Desk.Mode.film)
+                        Text("Scans").tag(Desk.Mode.pictures)
                     }.pickerStyle(.segmented).frame(width: 180)
                 }
                 ToolbarItemGroup(placement: .primaryAction) { MainButtons() }
@@ -79,7 +79,7 @@ struct ScannerStatus: View {
         case .connecting(let name):
             HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Connecting to \(name)…") }
         case .ready(let device):
-            status("\(device.name)", device.level.text, device.level == .limited ? "exclamationmark.triangle" : "checkmark.circle")
+            status("\(device.name)", device.level == .limited ? "Works with limits" : nil, device.level == .limited ? "exclamationmark.triangle" : "checkmark.circle")
         case .failed(let error):
             VStack(alignment: .leading, spacing: 6) {
                 Label(explanation(error).title, systemImage: "exclamationmark.triangle").fontWeight(.medium).fixedSize(horizontal: false, vertical: true)
@@ -89,11 +89,11 @@ struct ScannerStatus: View {
         }
     }
 
-    private func status(_ title: LocalizedStringKey, _ text: LocalizedStringKey, _ symbol: String) -> some View {
+    private func status(_ title: LocalizedStringKey, _ text: LocalizedStringKey?, _ symbol: String) -> some View {
         Label {
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).fontWeight(.medium)
-                Text(text).font(.callout).foregroundStyle(.secondary)
+                if let text { Text(text).font(.callout).foregroundStyle(.secondary) }
             }.fixedSize(horizontal: false, vertical: true)
         } icon: { Image(systemName: symbol) }
             .accessibilityElement(children: .combine)
@@ -101,6 +101,7 @@ struct ScannerStatus: View {
 }
 
 private struct ActivityBar: View {
+    @Environment(Desk.self) private var desk
     @Environment(Workbench.self) private var bench
     let activity: Workbench.Activity
 
@@ -108,7 +109,7 @@ private struct ActivityBar: View {
         HStack(spacing: 12) {
             Text(activity.text).monospacedDigit()
             if let ends = activity.ends { Text("about \(max(1, Int((ends.timeIntervalSinceNow / 60).rounded()))) min left").monospacedDigit().foregroundStyle(.secondary) }
-            ProgressView(value: activity.progress).progressViewStyle(.linear)
+            if desk.mode == .film && bench.live != nil { Spacer() } else { ProgressView(value: activity.progress).progressViewStyle(.linear) }  // the live picture has its own
             Button("Stop") { bench.stop() }.disabled(activity.stopping)
         }
         .padding(.horizontal, 16).padding(.vertical, 10)

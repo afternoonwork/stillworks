@@ -50,9 +50,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let bench: Workbench
     var mode = Mode.film
     var selected: Picture.ID?
-    var pointing: Pointing?  // the next click picks a place
-    var cropping = false { didSet { if cropping { zoomed = false } } }
-    var zoomed = false
+    var pointing: Pointing? { didSet { spot = nil } }  // the next click picks a place
+    var spot: CGPoint?  // under the mouse while grey is picked, in shares of the picture
+    var cropping = false { didSet { if cropping != oldValue { zoom = nil } } }
+    var zoom: Double?  // pixels on the screen for one of the scan, nil fits the picture into the window
+    var zoomed: Bool { get { zoom != nil } set { zoom = newValue ? 1 : nil } }
+    @ObservationIgnored var fit = 1.0  // the zoom that fits
     var asNegative = false
     var exporting = false
     var name = Desk.today  // of the exported files
@@ -119,7 +122,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private static func askInFront(_ count: Int) -> Answer {
         let alert = NSAlert()
         alert.messageText = count == 1 ? String(localized: "1 picture is not exported yet") : String(localized: "\(count) pictures are not exported yet")
-        alert.informativeText = String(localized: "Stillworks deletes its scans when you start over or close the app. Pictures and changes that you have not exported will be lost. Exported files stay.")
+        alert.informativeText = String(localized: "Stillworks deletes its scans when you go on to the next scans or close the app. Pictures and changes that you have not exported will be lost. Exported files stay.")
         alert.addButton(withTitle: String(localized: "Export…"))
         alert.addButton(withTitle: String(localized: "Cancel")).keyEquivalent = "\u{1b}"
         alert.addButton(withTitle: String(localized: "Delete Scans")).hasDestructiveAction = true

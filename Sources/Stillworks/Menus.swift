@@ -9,15 +9,17 @@ struct Menus: Commands {
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
-            Button("Start Over") { desk.newRoll() }.keyboardShortcut("n").disabled(bench.activity != nil)
+            Button("Next Scans") { desk.newRoll() }.keyboardShortcut("n").disabled(bench.activity != nil)
         }
         CommandGroup(replacing: .importExport) {
             Button("Export…") { desk.exporting = true }.keyboardShortcut("e").disabled(!idle || desk.mode != .pictures || desk.shown.isEmpty)
         }
         CommandGroup(before: .sidebar) {
-            Button("Film") { desk.show(.film) }.keyboardShortcut("1").disabled(bench.roll == nil)
-            Button("Pictures") { desk.show(.pictures) }.keyboardShortcut("2").disabled(bench.roll == nil)
-            Button(desk.zoomed ? "Fit to Window" : "Actual Size") { desk.zoomed.toggle() }.keyboardShortcut("0").disabled(!hasPicture || desk.cropping)
+            Button("Preview") { desk.show(.film) }.keyboardShortcut("1").disabled(bench.roll == nil)
+            Button("Scans") { desk.show(.pictures) }.keyboardShortcut("2").disabled(bench.roll == nil)
+            Button(desk.zoomed ? "Fit to Window" : "Actual Size") { desk.zoomed.toggle() }.keyboardShortcut("0").disabled(!hasPicture)
+            Button("Zoom In") { desk.zoom(by: 1.5) }.keyboardShortcut("+").disabled(!hasPicture)
+            Button("Zoom Out") { desk.zoom(by: 1 / 1.5) }.keyboardShortcut("-").disabled(!hasPicture)
             Divider()
         }
         CommandGroup(replacing: .help) {

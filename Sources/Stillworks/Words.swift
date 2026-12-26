@@ -27,18 +27,6 @@ extension FilmFormat {
     }
 }
 
-extension Level {
-    var text: LocalizedStringKey {
-        switch self {
-        case .tested: "Tested by us"
-        case .confirmed: "Confirmed by users"
-        case .expected: "Should work, not tested yet"
-        case .limited: "Works with limits"
-        case .unsupported: "Not supported"
-        }
-    }
-}
-
 extension Workbench.Activity {
     var text: LocalizedStringKey {
         if stopping { return "Stopping…" }

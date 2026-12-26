@@ -5,7 +5,8 @@ import Foundation
 /// Develops pictures away from the main thread and remembers the small copies, so that a control answers at once.
 public actor Darkroom {
     private var copies: [URL: RawScan] = [:], order: [URL] = []
-    private static let longest = 1800, remembered = 6  // pixels, and copies of about 13 MB each; reading one again takes 30 ms
+    public static let longest = 1800
+    private static let remembered = 6  // pixels, and copies of about 13 MB each; reading one again takes 30 ms
 
     /// The picture for the screen, or in full size if `full`. crop: false shows the film border too.
     func image(_ picture: Picture, in folder: RollFolder, full: Bool = false, cropped: Bool = true) throws -> CGImage? {

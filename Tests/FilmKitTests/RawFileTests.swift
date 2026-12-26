@@ -60,6 +60,19 @@ import Testing
         try? FileManager.default.removeItem(at: home)
     }
 
+    /// While the scanner writes, the rows that are there can be shown, and nothing else counts as a scan.
+    @Test func readsWhatHasArrived() throws {
+        let all = tiff(big: false), row = scan.width * 6
+        #expect(try RawScan.arriving(file(all.prefix(100))) == nil && RawScan.arriving(file(all.dropLast(47 * row))) == nil)
+        let url = try file(all.dropLast(20 * row + 7)), found = try #require(RawScan.arriving(url))
+        #expect(found.scan.height == 26 && found.scan.values == Array(scan.values.prefix(26 * 61 * 3)))
+        #expect(found.share == 26 / 47.0 && found.length == 47 / 61.0 && RawFile(url) == nil)
+        let small = try #require(RawScan.arriving(url, longest: 16))
+        #expect(small.scan.width == 15 && small.scan.height == 6)
+        #expect(try RawScan.arriving(file(all))?.share == 1)
+        try? FileManager.default.removeItem(at: home)
+    }
+
     /// A damaged file gives an error or a picture, never a crash.
     @Test func damagedFilesDoNoHarm() throws {
         let good = tiff(big: false)
@@ -69,6 +82,7 @@ import Testing
             if i % 3 == 0 { bad = bad.prefix(.random(in: 0..<good.count, using: &dice)) } else {
                 for _ in 0..<(1 + i % 4) { bad[Int.random(in: 0..<600, using: &dice)] = [0, 1, 127, 128, 255, .random(in: 0...255, using: &dice)].randomElement(using: &dice)! }
             }
+            _ = try RawScan.arriving(file(Data(bad)))
             if let own = try RawFile(file(Data(bad))) { #expect(own.scan().values.count == own.width * own.height * 3) }
         }
         try? FileManager.default.removeItem(at: home)

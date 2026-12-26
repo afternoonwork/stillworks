@@ -6,6 +6,16 @@ public enum FilmError: Error, Equatable { case noClearFilm, notClearFilm, partOf
 public struct Frame: Codable, Sendable, Equatable {
     public var x, y, width, height: Double
     public init(x: Double, y: Double, width: Double, height: Double) { (self.x, self.y, self.width, self.height) = (x, y, width, height) }
+
+    /// The part of this frame that lies in another one.
+    public func cut(to f: Frame) -> Frame {
+        let left = max(x, f.x), top = max(y, f.y)
+        return Frame(x: left, y: top, width: max(min(x + width, f.x + f.width) - left, 0), height: max(min(y + height, f.y + f.height) - top, 0))
+    }
+    func joined(_ f: Frame) -> Frame {
+        let left = min(x, f.x), top = min(y, f.y)
+        return Frame(x: left, y: top, width: max(x + width, f.x + f.width) - left, height: max(y + height, f.y + f.height) - top)
+    }
 }
 
 /// Picture sizes along the film. Cameras differ by a few mm.
@@ -58,11 +68,12 @@ public struct FilmPreview: Sendable {
     public let openings: [Opening]
     public let mm: Double  // pixels in one mm
     let mean: [Float]
+    let kind: FilmKind
 
     /// empty: the light without film if it was measured. Otherwise it is taken from the preview.
     public init(_ raw: RawScan, dpi: Double, kind: FilmKind, empty: [Float]? = nil) {
         precondition(raw.channels == 3)
-        self.raw = raw
+        (self.raw, self.kind) = (raw, kind)
         mm = dpi / 25.4
         self.empty = empty ?? Self.emptyLight(raw)
         mean = raw.values.withUnsafeBufferPointer { v in
@@ -130,6 +141,22 @@ public struct FilmPreview: Sendable {
             }
         }
         return found
+    }
+
+    /// Where a frame around this place may lie: in the film opening there, or anywhere if none was found.
+    public func room(x: Double, y: Double) -> Frame {
+        let whole = Frame(x: 0, y: 0, width: Double(raw.width) / mm, height: Double(raw.height) / mm)
+        guard let o = openings.first(where: { $0.x...($0.x + $0.width) ~= x && $0.top...$0.film ~= y }) else { return whole }
+        // a little more, because some want the border too; the ends of slides can be as dark as the holder, so along the film there is no limit for them
+        let film = kind == .slide ? Frame(x: o.x - 1, y: 0, width: o.width + 2, height: whole.height) : Frame(x: o.x - 1, y: o.top - 1, width: o.width + 2, height: o.film - o.top + 2)
+        return film.cut(to: whole)
+    }
+
+    /// A frame that was moved or resized, held where there is film.
+    public func held(_ new: Frame, from old: Frame) -> Frame {
+        let room = room(x: old.x + old.width / 2, y: old.y + old.height / 2).joined(old)
+        guard new.width == old.width, new.height == old.height else { return new.cut(to: room) }
+        return Frame(x: min(max(new.x, room.x), room.x + room.width - new.width), y: min(max(new.y, room.y), room.y + room.height - new.height), width: new.width, height: new.height)
     }
 
     /// The part of an opening that shows pictures: bare 35mm film also shows its sprocket holes.

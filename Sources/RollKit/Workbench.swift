@@ -36,6 +36,18 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
     public private(set) var previewImage: CGImage?
     /// Small pictures of the frames, from the preview until they are scanned.
     public private(set) var images: [Picture.ID: CGImage] = [:]
+    /// The frame that a small picture shows, which is not the picture's own while that is being pulled.
+    private var drawnFrom: [Picture.ID: Frame] = [:]
+
+    /// The picture that is being scanned, as far as it has arrived.
+    public struct Live {
+        public let id = UUID()
+        public var image: CGImage
+        public var covers = 1.0  // how much of the whole the image shows, from the start of the scan
+        public var share = 0.0  // how much has arrived
+        public var length: Double  // of the whole, for a width of 1
+    }
+    public private(set) var live: Live?
     @ObservationIgnored private let darkroom = Darkroom()
     public weak var undo: UndoManager?
 
@@ -73,6 +85,7 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
     public func connect() async {
         if case .connecting = scanner { return }
         guard activity == nil else { return }
+        let before: ScanError? = if case .failed(let e) = scanner { e } else { nil }
         guard let known = USB.scanners().first else { scanner = .missing; return }
         scanner = .connecting(known.names[0])
         do {
@@ -82,7 +95,11 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
                 throw ScanError.notAvailable("film")
             }
             scanner = .ready(found)
-        } catch { scanner = .failed(error as? ScanError ?? .other("\(error)")) }
+        } catch {
+            let error = error as? ScanError ?? .other("\(error)")
+            scanner = .failed(error)
+            if case .unsupported = error, error != before { problem = error }  // said once, not each time something else is plugged in
+        }
     }
 
     /// A scanner that was just switched on needs some seconds before it answers.
@@ -142,7 +159,7 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
     public func close() {
         saveNow()
         drawing.values.forEach { $0.cancel() }
-        (folder, roll, strip, images, drawing) = (nil, nil, nil, [:], [:])
+        (folder, roll, strip, images, drawing, drawnFrom) = (nil, nil, nil, [:], [:], [:])
         undo?.removeAllActions(withTarget: self)
     }
 
@@ -246,16 +263,40 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
         task?.cancel()
     }
 
-    private func scan(_ source: Source, _ dpi: Int, _ area: Area?, to file: URL) async throws -> ScanRecord {
+    /// develop: makes the picture to show while the scan arrives.
+    private func scan(_ source: Source, _ dpi: Int, _ area: Area?, to file: URL, develop: (@Sendable (RawScan) throws -> CGImage)? = nil) async throws -> ScanRecord {
         guard let device else { throw ScanError.notFound }
         let job = device.task()
         task = job
         defer { task = nil }
-        return try await offMain {
+        let watch = develop.map { develop in
+            Task { [weak self] in
+                while (try? await Task.sleep(for: .seconds(Self.glance))) != nil { await self?.look(at: file.appendingPathExtension("part"), develop) }
+            }
+        }
+        defer { watch?.cancel() }
+        let record = try await offMain {
             try job.run(ScanRequest(source: source, dpi: dpi, area: area), to: file) { part in
                 Task { @MainActor [weak self] in self?.activity?.progress = part }
             }
         }
+        watch?.cancel()
+        if let develop { await look(at: file, develop) }
+        return record
+    }
+
+    public nonisolated static let glance = 0.3  // seconds between two looks at a scan that is arriving
+
+    private func look(at file: URL, _ develop: @escaping @Sendable (RawScan) throws -> CGImage) async {
+        let found = try? await offMain { try RawScan.arriving(file).map { (image: try develop($0.scan), share: $0.share, length: $0.length) } }
+        guard !Task.isCancelled, let activity else { return }
+        guard let found = found ?? nil else {
+            live?.share = activity.progress ?? 0  // nothing to read, so the preview's picture is uncovered instead
+            return
+        }
+        var new = live ?? Live(image: found.image, length: found.length)
+        (new.image, new.covers, new.share, new.length) = (found.image, found.share, found.share, found.length)
+        live = new
     }
 
     /// Runs one long job at a time and turns its errors into a message. Stopping is not an error.
@@ -265,7 +306,7 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
         let awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled], reason: "Scanning")  // sleep would cut the scanner off
         defer { ProcessInfo.processInfo.endActivity(awake) }
         do { try await work() } catch ScanError.cancelled {} catch is CancellationError {} catch { problem = error }
-        activity = nil
+        (activity, live) = (nil, nil)
         saveNow()
     }
 
@@ -275,7 +316,7 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
             guard let folder else { return }
             guard let source = filmSource else { throw ScanError.notFound }
             let name = folder.freeName("preview-") + ".tif", dpi = source.resolution(atLeast: 300)
-            _ = try await scan(source, dpi, nil, to: folder.file(name))
+            _ = try await scan(source, dpi, nil, to: folder.file(name)) { try $0.onLightTable().image() }
             activity?.progress = nil
             try await showNewStrip(name, dpi: Double(dpi), known: roll?.strips.last?.base)  // the same film, perhaps with more of it in view
         }
@@ -317,7 +358,12 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
                 let ends = n == 0 ? nil : start + Date.now.timeIntervalSince(start) / Double(n) * Double(wanted.count)
                 activity = Activity(step: .picture, number: n + 1, count: wanted.count, ends: ends)
                 let area = source.area(around: picture.frame), dpi = source.resolution(atLeast: roll.dpi), name = folder.freeName()
-                let record = try await scan(source, dpi, area, to: folder.file(name + ".tif"))
+                let seen = previewScan.scan(of: picture.frame), little = seen.small(), shades = colours.leaned(to: little), points = shades.points(little)
+                var look = picture.look
+                (look.turns, look.mirrored) = (0, false)  // as the film lies
+                let develop: @Sendable (RawScan) throws -> CGImage = { [look] in try shades.developed($0, points, look: look, as: UInt8.self).image() }
+                live = Live(image: try develop(seen), length: area.height / area.width)
+                let record = try await scan(source, dpi, area, to: folder.file(name + ".tif"), develop: develop)
                 let frame = Frame(x: record.area.x, y: record.area.y, width: record.area.width, height: record.area.height)
                 activity?.progress = nil
                 try await keep(offMain {
@@ -413,21 +459,35 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
         } catch { problem = error }
     }
 
+    /// Draws the small picture of a frame while the mouse pulls it. `change` makes the frame final.
+    public func follow(_ id: Picture.ID, _ frame: Frame) {
+        if roll?[id]?.scan == nil { draw(id, at: frame) }
+    }
+
+    /// The part of the film that the small picture shows.
+    public func place(of p: Picture) -> Frame {
+        guard let scan = p.scan else { return drawnFrom[p.id] ?? p.frame }
+        let f = scan.frame, c = p.crop ?? scan.crop
+        return Frame(x: f.x + c.left * f.width, y: f.y + c.top * f.height, width: (c.right - c.left) * f.width, height: (c.bottom - c.top) * f.height)
+    }
+
     /// Draws the small picture again. Only the last of several quick changes is finished.
-    private func draw(_ id: Picture.ID) {
+    /// at: a frame that is still being pulled.
+    private func draw(_ id: Picture.ID, at pulled: Frame? = nil) {
         drawing[id]?.cancel()
         drawing[id] = Task { [weak self, darkroom] in
-            guard let self, let folder, let p = roll?[id] else { return }
+            guard let self, let folder, var p = roll?[id] else { return }
+            if let pulled { p.frame = pulled }
             do {
                 let image: CGImage?
                 if p.scan != nil { image = try await darkroom.image(p, in: folder) } else {
-                    guard let previewScan, let colours = colours() else { return }
-                    image = try await offMain {
+                    guard let previewScan, let colours = pulled == nil ? colours() : measured?.colours ?? colours() else { return }
+                    image = try await offMain { [p] in
                         let raw = previewScan.scan(of: p.frame), small = raw.small(), own = colours.leaned(to: small)
                         return try own.developed(raw, own.points(small), look: p.look, as: UInt8.self).image()
                     }
                 }
-                if !Task.isCancelled { images[id] = image }
+                if !Task.isCancelled { (images[id], drawnFrom[id]) = (image, p.frame) }
             } catch { if !Task.isCancelled { problem = error } }
         }
     }
