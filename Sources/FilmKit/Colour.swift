@@ -135,6 +135,23 @@ public struct Crop: Codable, Sendable, Equatable {
     }
 }
 
+extension Crop {
+    /// A place in the shown picture, as shares of its width and height, as a place in the scan. The same shares after turning and mirroring back.
+    public func inScan(_ x: Double, _ y: Double, _ look: Look) -> (x: Double, y: Double) {
+        var (u, v) = [(x, y), (y, 1 - x), (1 - x, 1 - y), (1 - y, x)][((look.turns % 4) + 4) % 4]
+        if look.mirrored { u = 1 - u }
+        return (left + u * (right - left), top + v * (bottom - top))
+    }
+
+    /// The other way round: where a place in the scan is shown.
+    public func shown(_ x: Double, _ y: Double, _ look: Look) -> (x: Double, y: Double) {
+        var u = (x - left) / (right - left), v = (y - top) / (bottom - top)
+        if look.mirrored { u = 1 - u }
+        (u, v) = [(u, v), (1 - v, u), (1 - u, 1 - v), (v, 1 - u)][((look.turns % 4) + 4) % 4]
+        return (u, v)
+    }
+}
+
 public protocol Shade: FixedWidthInteger & UnsignedInteger & Sendable {}
 extension UInt8: Shade {}
 extension UInt16: Shade {}

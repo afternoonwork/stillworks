@@ -187,15 +187,17 @@ public struct Preview: Sendable {
         return base
     }
 
-    /// The small copy of one frame that the balance of the roll is measured on.
-    public func part(_ f: Frame) -> Raster<Float> {
-        let x0 = min(max(Int((f.x * mm).rounded()), 0), raw.width - 1), y0 = min(max(Int((f.y * mm).rounded()), 0), raw.height - 1)
-        let w = max(min(Int((f.width * mm).rounded()), raw.width - x0), 1), h = max(min(Int((f.height * mm).rounded()), raw.height - y0), 1)
-        var v: [Float] = []
-        v.reserveCapacity(w * h * 3)
-        for y in y0..<y0 + h { for i in (y * raw.width + x0) * 3..<(y * raw.width + x0 + w) * 3 { v.append(Float(raw.values[i])) } }
-        return Raster<Float>(width: w, height: h, channels: 3, values: v)
+    /// The part of the preview that shows this frame.
+    public func scan(of f: Frame) -> RawScan {
+        func pixels(_ from: Double, _ length: Double, _ most: Int) -> Range<Int> {
+            let a = min(max(Int((from * mm).rounded()), 0), most - 1)
+            return a..<min(a + max(Int((length * mm).rounded()), 1), most)
+        }
+        return raw.part(x: pixels(f.x, f.width, raw.width), y: pixels(f.y, f.height, raw.height))
     }
+
+    /// The same as numbers that the balance of the roll is measured on.
+    public func part(_ f: Frame) -> Raster<Float> { scan(of: f).smaller(1) }
 
     public struct Found: Codable, Sendable {
         public var frames: [Frame] = []

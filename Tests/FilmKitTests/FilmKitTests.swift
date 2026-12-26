@@ -75,6 +75,21 @@ import Testing
         #expect(rows(1, true) == [[5, 2], [4, 1], [3, 0]])  // mirrored first, then turned
     }
 
+    @Test func placesInTheScanAndOnTheScreen() {
+        let crop = Crop(left: 0.1, top: 0.2, right: 0.6, bottom: 0.9)
+        for turns in -1...4 { for mirrored in [false, true] {
+            var look = Look()
+            (look.turns, look.mirrored) = (turns, mirrored)
+            let a = crop.inScan(0.3, 0.8, look), b = crop.shown(a.x, a.y, look)
+            #expect(abs(b.x - 0.3) < 1e-9 && abs(b.y - 0.8) < 1e-9)
+            // the same pixel as in the developed picture
+            let raw = RawScan(width: 30, height: 20, channels: 3, values: (0..<600).flatMap { [UInt16](repeating: UInt16(500 + 60 * $0), count: 3) })
+            let slide = Roll(kind: .slide, empty: [57000, 57000, 57000], base: []), out = slide.developed(raw, Points(), look: look, as: UInt16.self)
+            let flat = slide.developed(raw, Points(), as: UInt16.self), p = Crop().inScan((4 + 0.5) / Double(out.width), (7 + 0.5) / Double(out.height), look)
+            #expect(out[4, 7] == flat[Int(p.x * 30), Int(p.y * 20)])
+        } }
+    }
+
     @Test func aBlueFrameGetsLessBlue() {
         let roll = colour.measured([scan(.colour).small()]), blue = scan(.colour, blue: 0.75).small()  // less light through blue means more blue in the picture
         let off = roll.points(blue, haze: 0).power, some = roll.points(blue, haze: 0.5).power, all = roll.points(blue, haze: 1).power

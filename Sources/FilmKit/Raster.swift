@@ -65,6 +65,30 @@ extension RawScan {
         return Raster<Float>(width: w, height: h, channels: n, values: out)
     }
 
+    /// A copy for the screen, with at most this many pixels on its longer side.
+    public func reduced(longest: Int) -> RawScan {
+        let k = (Swift.max(width, height) + longest - 1) / longest
+        guard k > 1 else { return self }
+        let a = smaller(k)
+        return RawScan(width: a.width, height: a.height, channels: channels, values: a.values.map { UInt16($0 + 0.5) })
+    }
+
+    /// A part of the scan, in pixels.
+    public func part(x: Range<Int>, y: Range<Int>) -> RawScan {
+        let x = x.clamped(to: 0..<width), y = y.clamped(to: 0..<height)
+        return RawScan(width: x.count, height: y.count, channels: channels,
+                       values: y.flatMap { values[($0 * width + x.lowerBound) * channels..<($0 * width + x.upperBound) * channels] })
+    }
+
+    /// The raw scan as it looks on a light table.
+    public func onLightTable() -> Raster<UInt8> {
+        let table = (0...255).map { (i: Int) -> UInt8 in
+            let t = Double(i) / 255, light = t <= 0.0031308 ? 12.92 * t : 1.055 * pow(t, 1 / 2.4) - 0.055
+            return UInt8(255 * light + 0.5)
+        }
+        return Raster<UInt8>(width: width, height: height, channels: channels, values: values.map { table[Int($0 >> 8)] })
+    }
+
     /// The small copy that the balance and the controls work on.
     public func small(longest: Int = 1200) -> Raster<Float> { smaller(Swift.max(1, (Swift.max(width, height) + longest - 1) / longest)) }
 }

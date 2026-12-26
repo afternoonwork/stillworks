@@ -40,6 +40,12 @@ public struct ScanRecord: Codable, Sendable, Equatable {
     public let straight: Bool
     public let seconds: Double
     public var missingLines: Int = 0
+
+    public init(file: String, scanned: Date, scanner: String, driver: String, light: Source.Light, arguments: [String], dpi: Int, area: Area,
+                pixels: [Int], bits: Int, straight: Bool, seconds: Double, missingLines: Int = 0) {
+        (self.file, self.scanned, self.scanner, self.driver, self.light, self.arguments, self.dpi, self.area) = (file, scanned, scanner, driver, light, arguments, dpi, area)
+        (self.pixels, self.bits, self.straight, self.seconds, self.missingLines) = (pixels, bits, straight, seconds, missingLines)
+    }
 }
 
 /// One scan. Make a new one for each.
@@ -58,7 +64,7 @@ public final class ScanJob: @unchecked Sendable {
 
     /// Scans into `file`, a .tif that must not exist yet. Blocks, so call it away from the main thread.
     @discardableResult
-    public func run(_ request: ScanRequest, to file: URL, progress: @Sendable (Double) -> Void = { _ in }) throws -> ScanRecord {
+    public func run(_ request: ScanRequest, to file: URL, progress: @escaping @Sendable (Double) -> Void = { _ in }) throws -> ScanRecord {
         let manager = FileManager.default
         let part = file.appendingPathExtension("part"), side = file.deletingPathExtension().appendingPathExtension("json")
         for f in [file, side] where manager.fileExists(atPath: f.path) { throw ScanError.exists(f.lastPathComponent) }

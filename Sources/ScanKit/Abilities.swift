@@ -13,12 +13,19 @@ public struct Source: Sendable, Equatable, Codable {
     public let bits: Int  // 8 or 16, what we ask for; the file has the last word
     public let straight: Bool  // true if the driver is known to deliver light without a brightness curve
 
+    public init(light: Light, arguments: [String], resolutions: [Int], left: Double, top: Double, width: Double, height: Double,
+                perMillimetre: Double, bits: Int, straight: Bool) {
+        (self.light, self.arguments, self.resolutions, self.left, self.top) = (light, arguments, resolutions, left, top)
+        (self.width, self.height, self.perMillimetre, self.bits, self.straight) = (width, height, perMillimetre, bits, straight)
+    }
+
     /// The smallest resolution that is at least this fine, or the finest there is.
     public func resolution(atLeast dpi: Int) -> Int { resolutions.first { $0 >= dpi } ?? resolutions.last ?? dpi }
 }
 
 public struct Abilities: Sendable, Equatable, Codable {
     public let sources: [Source]
+    public init(sources: [Source]) { self.sources = sources }
     public func source(_ light: Source.Light) -> Source? { sources.first { $0.light == light } }
 }
 
