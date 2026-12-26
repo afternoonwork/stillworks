@@ -22,14 +22,14 @@ import Testing
         let raw = scan(kind), small = raw.small()
         var roll = Roll(kind: kind, empty: DrawnFilm.empty, base: kind == .colour ? DrawnFilm.base : DrawnFilm.clearBlackWhite).measured([small])
         roll = roll.leaned(to: small)
-        let out: Raster<UInt8> = roll.developed(raw, roll.points(small))
+        let out: Raster<UInt8> = roll.developed(raw, roll.points(small), as: UInt8.self)
         #expect(out.channels == (kind == .blackWhite ? 1 : 3))
         #expect(out.values.min()! < 40 && out.values.max()! > 190)
     }
 
     @Test func aNegativeIsTurnedAround() {
         let dark = RawScan(width: 1, height: 1, channels: 3, values: [5000, 2000, 1200]), light = RawScan(width: 1, height: 1, channels: 3, values: [24000, 11000, 6500])
-        let a: Raster<UInt8> = colour.developed(dark, Points()), b: Raster<UInt8> = colour.developed(light, Points())
+        let a: Raster<UInt8> = colour.developed(dark, Points(), as: UInt8.self), b: Raster<UInt8> = colour.developed(light, Points(), as: UInt8.self)
         #expect(zip(a.values, b.values).allSatisfy { $0 > $1 })
     }
 

@@ -158,7 +158,11 @@ extension UInt16: Shade {}
 extension Roll {
     /// The finished picture in sRGB, or in grey with a gamma of 2.2. Each value depends only on its own channel,
     /// so 65536 values per channel are worked out once and then only looked up.
-    public func developed<T: Shade>(_ raw: RawScan, _ p: Points, look: Look = Look(), crop: Crop = Crop(), as: T.Type = T.self) -> Raster<T> {
+    /// One entry for each number type: a generic function called from another module is five times slower.
+    public func developed(_ raw: RawScan, _ p: Points, look: Look = Look(), crop: Crop = Crop(), as: UInt8.Type) -> Raster<UInt8> { develop(raw, p, look, crop) }
+    public func developed(_ raw: RawScan, _ p: Points, look: Look = Look(), crop: Crop = Crop(), as: UInt16.Type) -> Raster<UInt16> { develop(raw, p, look, crop) }
+
+    private func develop<T: Shade>(_ raw: RawScan, _ p: Points, _ look: Look, _ crop: Crop) -> Raster<T> {
         let shift: [Float] = kind == .blackWhite ? [0, 0, 0] :
             [Float(look.temperature + look.tint / 2), Float(-look.tint), Float(-look.temperature + look.tint / 2)]
         let lo = -0.25 * Float(look.shadows), hi = 1 - 0.25 * Float(look.highlights)

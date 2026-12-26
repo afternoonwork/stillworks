@@ -6,6 +6,17 @@ import UniformTypeIdentifiers
 extension RawScan {
     /// Reads a raw TIFF without any colour conversion. 8 bit scans are stretched to 16.
     public static func read(_ url: URL) throws -> (scan: RawScan, dpi: Double) {
+        if let file = RawFile(url) { return (file.scan(), file.dpi) }
+        return try readWithImageIO(url)
+    }
+
+    /// A copy for the screen, with at most this many pixels on its longer side.
+    public static func read(_ url: URL, longest: Int) throws -> RawScan {
+        if let file = RawFile(url) { return file.scan(every: step(file.width, file.height, longest)) }
+        return try readWithImageIO(url).scan.reduced(longest: longest)
+    }
+
+    static func readWithImageIO(_ url: URL) throws -> (scan: RawScan, dpi: Double) {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
               let image = CGImageSourceCreateImageAtIndex(source, 0, nil), let data = image.dataProvider?.data,
               image.bitsPerComponent == 16 || image.bitsPerComponent == 8, let bytes = CFDataGetBytePtr(data) else { throw FilmError.unreadable }

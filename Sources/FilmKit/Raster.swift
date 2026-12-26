@@ -67,7 +67,7 @@ extension RawScan {
 
     /// A copy for the screen, with at most this many pixels on its longer side.
     public func reduced(longest: Int) -> RawScan {
-        let k = (Swift.max(width, height) + longest - 1) / longest
+        let k = Self.step(width, height, longest)
         guard k > 1 else { return self }
         let a = smaller(k)
         return RawScan(width: a.width, height: a.height, channels: channels, values: a.values.map { UInt16($0 + 0.5) })
@@ -90,7 +90,10 @@ extension RawScan {
     }
 
     /// The small copy that the balance and the controls work on.
-    public func small(longest: Int = 1200) -> Raster<Float> { smaller(Swift.max(1, (Swift.max(width, height) + longest - 1) / longest)) }
+    public func small(longest: Int = 1200) -> Raster<Float> { smaller(Self.step(width, height, longest)) }
+
+    /// How many pixels become one, so that at most this many are left on the longer side.
+    static func step(_ width: Int, _ height: Int, _ longest: Int) -> Int { Swift.max(1, (Swift.max(width, height) + longest - 1) / longest) }
 }
 
 /// How evenly the film light shines, measured without film. 1 is average.
