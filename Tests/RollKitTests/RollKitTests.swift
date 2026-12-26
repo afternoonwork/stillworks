@@ -105,6 +105,8 @@ enum Sample {
         try await until { w.activity?.number == 2 && w.activity?.progress != nil }
         w.stop()
         #expect(w.activity?.stopping == true)
+        let left = try #require(w.activity?.ends).timeIntervalSinceNow
+        #expect(left > 0 && left < 60)  // one of four is done
         await running.value
         #expect(w.problem == nil && w.activity == nil && w.toScan.count == 3)
         #expect(try files() == ["01.tif", "preview-01.tif"])

@@ -14,7 +14,8 @@
 - Step 4, the app: rolls, preview, frames, scanning, settings, dust, crop, export, undo, menus, light and dark, English and German.
   - A test opens the real window and goes from an empty start to exported files, with a drawn film or a recorded scan. `STILLWORKS_SHOTS=<folder>` keeps its pictures.
   - `Scripts/check_languages.sh` finds texts that are missing in a language or no longer used.
-  - `Scripts/build_app.sh` makes one app for both processors. Started on Intel in German.
+  - `Scripts/build_app.sh` makes one app for both processors. Started on Intel in English, German, French and Japanese.
+  - The packed app was used with the 8800F: found it, made the preview, scanned three 6x6 pictures with dust removal. Results and targets: `docs/quality.md`.
 
 ## Known limits
 - An opening filled with night slides from end to end shows no edges and is not found. Its frames must be drawn by hand.
@@ -28,9 +29,8 @@
 - Film scanners: only a drawn picture was used.
 - Any other scanner. A real scanner on Apple silicon. The words of the drivers other than pixma.
 - Unplugging during a scan.
-- The app with a real scanner: so far only the command line tool has used one. The waiting for a scanner that was just switched on.
-- VoiceOver and working with the keys only, from start to end.
+- The waiting for a scanner that was just switched on.
+- A real VoiceOver user, and somebody who works with the keys only.
 
 ## Next
-- Try step 4 with the 8800F.
-- Step 5: film scanners without a holder view, 8-bit and odd resolutions, measurement without film, "Test my scanner".
+- Step 5: 8-bit and odd resolutions, measurement without film, "Test my scanner".

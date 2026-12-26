@@ -22,7 +22,7 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
     public struct Activity: Equatable {
         public enum Step: Equatable { case preview, picture, infrared, dust, export }
         public var step: Step, number = 1, count = 1, progress: Double? = nil, stopping = false
-        public var left: Double?  // seconds, known after the first picture
+        public var ends: Date?  // about when all is done, known after the first picture
     }
 
     public private(set) var scanner = ScannerState.missing
@@ -271,8 +271,8 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
             let infrared = roll.dust && roll.kind != .blackWhite ? device?.abilities.source(.infrared) : nil, wanted = toScan, start = Date.now
             for (n, picture) in wanted.enumerated() {
                 if stopped { throw ScanError.cancelled }
-                let left = n == 0 ? nil : Date.now.timeIntervalSince(start) / Double(n) * Double(wanted.count - n)
-                activity = Activity(step: .picture, number: n + 1, count: wanted.count, left: left)
+                let ends = n == 0 ? nil : start + Date.now.timeIntervalSince(start) / Double(n) * Double(wanted.count)
+                activity = Activity(step: .picture, number: n + 1, count: wanted.count, ends: ends)
                 let area = source.area(around: picture.frame), dpi = source.resolution(atLeast: roll.dpi), name = folder.freeName()
                 let record = try await scan(source, dpi, area, to: folder.file(name + ".tif"))
                 let frame = Frame(x: record.area.x, y: record.area.y, width: record.area.width, height: record.area.height)
@@ -285,9 +285,9 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
 
                 guard let infrared, let fine = infrared.fitting(dpi) else { continue }
                 if stopped { throw ScanError.cancelled }
-                activity = Activity(step: .infrared, number: n + 1, count: wanted.count, left: left)
+                activity = Activity(step: .infrared, number: n + 1, count: wanted.count, ends: ends)
                 _ = try await scan(infrared, fine, area, to: folder.file(name + "-infrared.tif"))
-                activity = Activity(step: .dust, number: n + 1, count: wanted.count, left: left)
+                activity = Activity(step: .dust, number: n + 1, count: wanted.count, ends: ends)
                 guard var done = self.roll?[picture.id]?.scan else { continue }
                 done.infrared = name + "-infrared.tif"
                 do {

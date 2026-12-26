@@ -56,9 +56,9 @@ import Testing
     func look(_ name: String) async throws {
         try await Task.sleep(for: .milliseconds(350))
         window.displayIfNeeded()
-        let view = try #require(window.contentView?.superview), picture = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))  // with its title bar
+        let view = try #require((window.attachedSheet ?? window).contentView?.superview), picture = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))  // with its title bar, or the dialog in front
         view.cacheDisplay(in: view.bounds, to: picture)
-        #expect(picture.pixelsWide > 900)
+        #expect(picture.pixelsWide > 350)
         guard let folder = Self.shots else { return }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try picture.representation(using: .png, properties: [:])?.write(to: folder.appendingPathComponent(name + ".png"))
@@ -67,6 +67,10 @@ import Testing
     @Test func fromAnEmptyWindowToFinishedPictures() async throws {
         defer { window.close() }
         try await look("1-welcome")
+        desk.newRoll = true
+        try await look("1-new-roll-dialog")
+        desk.newRoll = false
+        try await until { window.attachedSheet == nil }
         desk.create(home.appendingPathComponent("Garden in May, the second roll"), .colour)
         try await look("2-new-roll")
         desk.bench.set(\.dpi, 600)

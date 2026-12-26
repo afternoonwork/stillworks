@@ -136,7 +136,7 @@ private struct ActivityBar: View {
     var body: some View {
         HStack(spacing: 12) {
             Text(activity.text).monospacedDigit()
-            if let left = activity.left { Text("about \(max(1, Int((left / 60).rounded()))) min left").monospacedDigit().foregroundStyle(.secondary) }
+            if let ends = activity.ends { Text("about \(max(1, Int((ends.timeIntervalSinceNow / 60).rounded()))) min left").monospacedDigit().foregroundStyle(.secondary) }
             ProgressView(value: activity.progress).progressViewStyle(.linear)
             Button("Stop") { bench.stop() }.disabled(activity.stopping)
         }
