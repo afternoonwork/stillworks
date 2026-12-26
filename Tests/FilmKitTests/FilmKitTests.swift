@@ -202,6 +202,16 @@ import Testing
         #expect(Double(changed) / Double(before.count) < out.share * 1.05)
     }
 
+    /// Large specks still cover themselves when moved a little, so the places beside the right one fit well too.
+    @Test func largeSpecksDoNotHideAGoodMatch() throws {
+        var (_, dusty, infrared) = scans(stretch: 1, dust: 0)
+        for (left, top) in [(150, 200), (380, 600)] { for y in top..<top + 8 { for x in left..<left + 40 { for c in 0..<3 {
+            dusty[x, y, c] /= 2
+            infrared[x + 4, y - 3, c] = 20000
+        } } } }
+        #expect(try Dust(cleaning: dusty, infrared: infrared, dpi: 600, infraredDpi: 600).quality > 0.7)
+    }
+
     @Test func aStrangeInfraredScanIsRefused() {
         let one = scans(), other = scans(dust: 150)
         #expect(throws: FilmError.noMatch) { try Dust(cleaning: one.dusty, infrared: RawScan(width: one.dusty.width, height: one.dusty.height, channels: 3, values: other.infrared.values.reversed()), dpi: 600, infraredDpi: 600) }

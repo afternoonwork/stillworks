@@ -131,7 +131,8 @@ public struct Dust: Sendable {
         }
         let last = scores(some(spots, 20000), seen, best, reach: 3 * k)
         best.quality = top(last).score
-        guard best.quality > 0.5, best.quality > 1.5 * median(last.values) else { throw FilmError.noMatch }
+        // a clear match needs no comparison with the places beside it: large specks still cover themselves there
+        guard best.quality > 0.7 || best.quality > 0.5 && best.quality > 1.5 * median(last.values) else { throw FilmError.noMatch }
         return best
     }
 
