@@ -59,6 +59,19 @@ public struct RollDocument: Codable, Sendable, Equatable {
 
     public var pictures: [Picture] { strips.flatMap(\.pictures) }
 
+    /// False if the file was changed by something else than Stillworks in a way that cannot be worked with.
+    var isSound: Bool {
+        func three(_ v: [Float]...) -> Bool { v.allSatisfy { $0.count == 3 } }
+        func isName(_ file: String?) -> Bool { file.map { !$0.isEmpty && !$0.contains("/") } ?? true }
+        func fits(_ f: Frame) -> Bool { [f.x, f.y, f.width, f.height].allSatisfy { abs($0) < 10_000 } && f.width > 0 && f.height > 0 }
+        return strips.allSatisfy { s in
+            three(s.empty, s.base ?? s.empty) && s.dpi > 0 && isName(s.preview) && s.pictures.allSatisfy { p in
+                fits(p.frame) && p.scan.map { three($0.roll.empty, $0.roll.base, $0.roll.low, $0.roll.high, $0.points.power) && $0.dpi > 0 && fits($0.frame)
+                    && isName($0.file) && isName($0.clean) && isName($0.infrared) } ?? true
+            }
+        }
+    }
+
     public subscript(id: Picture.ID) -> Picture? {
         get { pictures.first { $0.id == id } }
         set {
@@ -91,7 +104,7 @@ public struct RollFolder: Sendable, Equatable, Hashable {
 
     public func load() throws -> RollDocument {
         let roll = try JSONDecoder().decode(RollDocument.self, from: Data(contentsOf: document))
-        guard roll.version == 1 else { throw CocoaError(.fileReadUnknown, userInfo: [NSFilePathErrorKey: document.path]) }  // made by a newer Stillworks
+        guard roll.version == 1, roll.isSound else { throw CocoaError(.fileReadUnknown, userInfo: [NSFilePathErrorKey: document.path]) }  // made by a newer Stillworks, or damaged
         return roll
     }
 

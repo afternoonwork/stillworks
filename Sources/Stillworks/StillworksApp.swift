@@ -12,7 +12,7 @@ import SwiftUI
                 .environment(desk)
                 .environment(desk.bench)
                 .tint(.accent)
-                .frame(minWidth: 940, minHeight: 600)
+                .frame(minWidth: Desk.smallest.width, minHeight: Desk.smallest.height)
                 .task { delegate.desk = desk; await desk.start() }
         }
         .defaultSize(width: 1280, height: 800)
@@ -43,6 +43,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 @MainActor @Observable final class Desk {
     enum Mode: String, CaseIterable { case film, pictures }
     enum Pointing { case clearFilm, neutral }
+    static let smallest = CGSize(width: 1100, height: 600)  // below this the toolbar hides the button for scanning
 
     let bench: Workbench
     var mode = Mode.film
@@ -123,14 +124,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if mode == .pictures, !shown.contains(where: { $0.id == selected }) { selected = shown.first?.id }
     }
 
+    /// Scans the ticked pictures and then shows them.
+    func scan() async {
+        await bench.scanPictures()
+        NSApp.requestUserAttention(.informationalRequest)  // does nothing while Stillworks is in front
+        if bench.problem == nil, bench.toScan.isEmpty, mode == .film { show(.pictures) }
+    }
+
     func change(_ name: LocalizedStringResource, _ edit: (inout Picture) -> Void) {
         if let selected { bench.change(selected, String(localized: name)) { edit(&$0) } }
     }
 }
 
 extension Color {
-    static let accent = Color(light: 0x0F7C8F, dark: 0x3FB4C8)
-    static let surround = Color(light: 0x7A7A7A, dark: 0x262626)  // without any colour, so that it does not mislead the eye
+    static let accent = Color(light: 0x0B6E80, dark: 0x3FB4C8)  // text and controls
+    static let button = Color(light: 0x0B6E80, dark: 0x1C7F92)  // behind white text
+    static let chosen = Color(light: 0x7FD6E5, dark: 0x7FD6E5)  // frames on the surround
+    static let surround = Color(light: 0x6E6E6E, dark: 0x262626)  // without any colour, so that it does not mislead the eye
 
     private init(light: Int, dark: Int) {
         self.init(nsColor: NSColor(name: nil) { look in

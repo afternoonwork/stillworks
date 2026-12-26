@@ -23,7 +23,7 @@ struct MainWindow: View {
             .safeAreaInset(edge: .bottom, spacing: 0) { if let a = bench.activity { ActivityBar(activity: a) } }
             .inspector(isPresented: Binding { settings && bench.roll != nil } set: { settings = $0 }) {
                 Group { if desk.mode == .film { FilmPanel() } else { PicturePanel() } }
-                    .inspectorColumnWidth(min: 230, ideal: 260, max: 340)
+                    .inspectorColumnWidth(min: 260, ideal: 270, max: 340)
             }
         }
         .navigationTitle(bench.folder?.name ?? "Stillworks")
@@ -59,13 +59,13 @@ private struct MainButtons: View {
             Button("Preview") { Task { await bench.preview() } }
                 .help("Scan the whole film area quickly and find the pictures")
                 .disabled(bench.activity != nil || bench.device == nil)
-            Button(count == 0 ? "Scan Pictures" : count == 1 ? "Scan 1 picture" : "Scan \(count) pictures") { Task { await bench.scanPictures() } }
-                .buttonStyle(.borderedProminent)
+            Button(count == 0 ? "Scan Pictures" : count == 1 ? "Scan 1 picture" : "Scan \(count) pictures") { Task { await desk.scan() } }
+                .buttonStyle(.borderedProminent).tint(.button)
                 .help("Scan the ticked pictures in full resolution")
                 .disabled(bench.activity != nil || bench.device == nil || count == 0)
         } else {
             Button("Export…") { desk.exporting = true }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.borderedProminent).tint(.button)
                 .disabled(bench.activity != nil || desk.shown.isEmpty)
         }
     }
@@ -136,6 +136,7 @@ private struct ActivityBar: View {
     var body: some View {
         HStack(spacing: 12) {
             Text(activity.text).monospacedDigit()
+            if let left = activity.left { Text("about \(max(1, Int((left / 60).rounded()))) min left").monospacedDigit().foregroundStyle(.secondary) }
             ProgressView(value: activity.progress).progressViewStyle(.linear)
             Button("Stop") { bench.stop() }.disabled(activity.stopping)
         }
@@ -152,7 +153,7 @@ private struct Welcome: View {
             Text("Scan a roll of film").font(.largeTitle.weight(.semibold))
             Text("Put the film into the holder, then make a new roll.").font(.title3)
             HStack {
-                Button("New Roll…") { desk.newRoll = true }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+                Button("New Roll…") { desk.newRoll = true }.buttonStyle(.borderedProminent).tint(.button).keyboardShortcut(.defaultAction)
                 Button("Open…") { desk.openWithPanel() }
             }.controlSize(.large).padding(.top, 6)
         }

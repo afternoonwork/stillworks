@@ -121,6 +121,18 @@ import Testing
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent("stillworks-\(UUID().uuidString)")
     init() throws { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
 
+    @Test func finishedPicturesNameTheirColours() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        for (channels, profile) in [(3, "sRGB IEC61966-2.1"), (1, "Generic Gray Gamma 2.2 Profile")] { for type in ["jpg", "tif"] {
+            let url = folder.appendingPathComponent("\(channels).\(type)")
+            try Raster<UInt8>(width: 40, height: 30, channels: channels, values: [UInt8](repeating: 90, count: 1200 * channels)).write(url, dpi: 1200)
+            if type == "jpg" { #expect(try Data(contentsOf: url).range(of: Data("ICC_PROFILE".utf8)) != nil) }  // ImageIO also reports a profile that is not there
+            let image = try #require(CGImageSourceCreateWithURL(url as CFURL, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) })
+            let info = CGImageSourceCreateWithURL(url as CFURL, nil).flatMap { CGImageSourceCopyPropertiesAtIndex($0, 0, nil) } as? [CFString: Any]
+            #expect(image.width == 40 && info?[kCGImagePropertyProfileName] as? String == profile && info?[kCGImagePropertyDPIWidth] as? Double == 1200)
+        } }
+    }
+
     @Test func rawScansSurviveUnchanged() throws {
         defer { try? FileManager.default.removeItem(at: folder) }
         var dice = Dice(state: 3)

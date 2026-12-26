@@ -38,7 +38,7 @@ struct PicturesView: View {
                                 if let image = bench.images[picture.id] { Image(decorative: image, scale: 1).resizable().scaledToFit() } else { ProgressView().frame(width: 100) }
                             }
                             .frame(height: 76).padding(4)
-                            .overlay { Rectangle().strokeBorder(desk.selected == picture.id ? Color.accent : .clear, lineWidth: 3) }
+                            .overlay { Rectangle().strokeBorder(desk.selected == picture.id ? Color.chosen : .clear, lineWidth: 3) }
                         }
                         .buttonStyle(.plain).id(picture.id)
                         .accessibilityLabel("Picture \(n + 1)").accessibilityAddTraits(desk.selected == picture.id ? .isSelected : [])

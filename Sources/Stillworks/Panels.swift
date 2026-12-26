@@ -14,7 +14,7 @@ struct FilmPanel: View {
                 Section("Film") {
                     LabeledContent("Kind") { Text(roll.kind.name) }
                     Picker("Format", selection: Binding { roll.format } set: { bench.findFrames($0) }) {
-                        if let found = bench.currentStrip?.format, roll.format == nil { Text("\(found.name) (found)").tag(FilmFormat?.none) } else { Text("Find out").tag(FilmFormat?.none) }
+                        if let found = bench.currentStrip?.format, roll.format == nil { Text("Auto: \(found.name)").tag(FilmFormat?.none) } else { Text("Find out").tag(FilmFormat?.none) }
                         Divider()
                         ForEach(FilmFormat.allCases, id: \.self) { Text($0.name).tag(FilmFormat?.some($0)) }
                     }
@@ -103,14 +103,14 @@ private struct Control: View {
     init(_ name: LocalizedStringResource, _ picture: Picture, _ key: WritableKeyPath<Look, Double>) { (self.name, self.picture, self.key) = (name, picture, key) }
 
     var body: some View {
-        let value = picture.look[keyPath: key]
+        let value = picture.look[keyPath: key], shown = (value * 100).formatted(.number.precision(.fractionLength(0)).sign(strategy: .always(includingZero: false)))
         VStack(alignment: .leading, spacing: 2) {
             HStack {
                 Text(name)
                 Spacer()
-                Text((value * 100).formatted(.number.precision(.fractionLength(0)).sign(strategy: .always(includingZero: false)))).monospacedDigit().foregroundStyle(.secondary)
+                Text(shown).monospacedDigit().foregroundStyle(.secondary)
             }
-            .contentShape(.rect)
+            .contentShape(.rect).help("Double-click to set back")
             .onTapGesture(count: 2) { bench.change(picture.id, String(localized: name)) { $0.look[keyPath: key] = 0 } }
             Slider(value: Binding { value } set: { new in
                 var p = picture
@@ -120,7 +120,7 @@ private struct Control: View {
                 if pulling { before = picture } else if let old = before, let now = bench.roll?[picture.id] { bench.change([now], String(localized: name), from: [old]); before = nil }
             }
             .labelsHidden().controlSize(.small)
-            .accessibilityLabel(Text(name))
+            .accessibilityLabel(Text(name)).accessibilityValue(shown)
         }
     }
 }

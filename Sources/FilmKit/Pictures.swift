@@ -49,6 +49,16 @@ extension Raster where T: Shade {
         return image
     }
 
+    /// ImageIO leaves the profile out of sRGB JPEGs. Print shops and some programs want to see it.
+    private static func addProfile(_ url: URL) throws {
+        guard let profile = CGColorSpace(name: CGColorSpace.sRGB)?.copyICCData() as Data? else { return }
+        var file = try Data(contentsOf: url), at = 2  // after the start mark
+        while at + 4 < file.count, file[at] == 0xFF, file[at + 1] == 0xE0 || file[at + 1] == 0xE1 { at += 2 + Int(file[at + 2]) << 8 + Int(file[at + 3]) }  // JFIF and Exif come first
+        let content = Data("ICC_PROFILE\0".utf8) + [1, 1] + profile, length = content.count + 2
+        file.insert(contentsOf: [0xFF, 0xE2, UInt8(length >> 8), UInt8(length & 255)] + content, at: at)
+        try file.write(to: url)
+    }
+
     /// Writes a JPEG or TIFF, by the ending of its name. Never replaces a file.
     public func write(_ url: URL, dpi: Double, raw: Bool = false) throws {
         guard !FileManager.default.fileExists(atPath: url.path) else { throw FilmError.exists }
@@ -60,6 +70,7 @@ extension Raster where T: Shade {
             kCGImagePropertyDPIWidth: dpi, kCGImagePropertyDPIHeight: dpi, kCGImageDestinationLossyCompressionQuality: 0.95,
         ] as CFDictionary)
         guard CGImageDestinationFinalize(out) else { throw CocoaError(.fileWriteUnknown) }
+        if jpeg, channels == 3 { try Self.addProfile(part) }
         do { try FileManager.default.moveItem(at: part, to: url) } catch CocoaError.fileWriteFileExists { throw FilmError.exists }
     }
 }

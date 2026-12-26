@@ -26,7 +26,7 @@ struct Menus: Commands {
         }
         CommandMenu("Scan") {
             Button("Preview") { Task { await bench.preview() } }.keyboardShortcut("r").disabled(!idle || bench.device == nil)
-            Button("Scan Pictures") { Task { await bench.scanPictures() } }.keyboardShortcut(.return).disabled(!idle || bench.device == nil || bench.toScan.isEmpty)
+            Button("Scan Pictures") { Task { await desk.scan() } }.keyboardShortcut(.return).disabled(!idle || bench.device == nil || bench.toScan.isEmpty)
             Button("Stop") { bench.stop() }.keyboardShortcut(".").disabled(bench.activity == nil)
             Divider()
             Button("Connect Scanner") { Task { await bench.connect() } }.disabled(bench.activity != nil || bench.device != nil)

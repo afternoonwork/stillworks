@@ -6,7 +6,8 @@ import Testing
 @testable import Stillworks
 
 /// Opens the real window with a recorded or drawn film and goes through its states.
-/// STILLWORKS_SHOTS=<folder> saves a picture of each, STILLWORKS_RECORDING=<scan.tif> uses a real scan of the film area.
+/// STILLWORKS_SHOTS=<folder> saves a picture of each, STILLWORKS_RECORDING=<scan.tif> uses a real scan of the film area,
+/// STILLWORKS_SMALL=1 makes the window as small as it can be. Scripts/look.sh does all this, in any language.
 @MainActor @Suite(.serialized) final class WindowTests {
     static let shots = ProcessInfo.processInfo.environment["STILLWORKS_SHOTS"].map { URL(fileURLWithPath: $0) }
     let home = FileManager.default.temporaryDirectory.appendingPathComponent("stillworks-\(UUID().uuidString)")
@@ -14,16 +15,18 @@ import Testing
 
     init() throws {
         NSApplication.shared.setActivationPolicy(.accessory)
+        let given = ProcessInfo.processInfo.environment
+        let size = given["STILLWORKS_SMALL"] == nil ? NSSize(width: 1280, height: 800) : Desk.smallest
         let bench: Workbench
         if let path = ProcessInfo.processInfo.environment["STILLWORKS_RECORDING"] {
             let film = try RawScan.read(URL(fileURLWithPath: path))
             bench = Workbench(device: RecordedScanner(film: film.scan, dpi: film.dpi, seconds: 0.5))
         } else { bench = Workbench(device: RecordedScanner(film: Self.drawn(), dpi: 150)) }
         desk = Desk(bench: bench, remembers: false)
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1280, height: 800), styleMask: [.titled, .resizable, .closable, .fullSizeContentView], backing: .buffered, defer: false)
+        window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .resizable, .closable, .fullSizeContentView], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentViewController = NSHostingController(rootView: MainWindow().environment(desk).environment(bench).tint(.accent))
-        window.setContentSize(NSSize(width: 1280, height: 800))
+        window.setContentSize(size)
         window.orderBack(nil)
     }
     deinit { try? FileManager.default.removeItem(at: home) }
@@ -64,7 +67,7 @@ import Testing
     @Test func fromAnEmptyWindowToFinishedPictures() async throws {
         defer { window.close() }
         try await look("1-welcome")
-        desk.create(home.appendingPathComponent("Garden"), .colour)
+        desk.create(home.appendingPathComponent("Garden in May, the second roll"), .colour)
         try await look("2-new-roll")
         desk.bench.set(\.dpi, 600)
         await desk.bench.preview()
@@ -81,13 +84,12 @@ import Testing
         try await look("5-clear-film")
         desk.pointing = nil
         window.appearance = NSAppearance(named: .darkAqua)
-        let running = Task { await desk.bench.scanPictures() }
+        let running = Task { await desk.scan() }
         try await until { desk.bench.activity?.number == 2 }
         try await look("6-scanning-dark")
         await running.value
         #expect(desk.bench.problem == nil && desk.bench.toScan.isEmpty)
-        desk.show(.pictures)
-        desk.selected = pictures[1].id
+        #expect(desk.mode == .pictures && desk.selected == pictures[1].id)
         try await look("7-pictures-dark")
         window.appearance = NSAppearance(named: .aqua)
         desk.change("Exposure") { $0.look.exposure = 0.3; $0.look.temperature = 0.2 }

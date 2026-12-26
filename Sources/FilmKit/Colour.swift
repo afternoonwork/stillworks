@@ -135,6 +135,16 @@ public struct Crop: Codable, Sendable, Equatable {
 }
 
 extension Crop {
+    /// The columns and rows of a scan of this size, at least one of each and never outside.
+    func pixels(_ width: Int, _ height: Int) -> (columns: Range<Int>, rows: Range<Int>) {
+        func range(_ from: Double, _ to: Double, _ count: Int) -> Range<Int> {
+            func place(_ share: Double) -> Int { Int((min(max(share, 0), 1) * Double(count)).rounded()) }
+            let start = min(place(from), count - 1)
+            return start..<max(place(to), start + 1)
+        }
+        return (range(left, right, width), range(top, bottom, height))
+    }
+
     /// A place in the shown picture, as shares of its width and height, as a place in the scan. The same shares after turning and mirroring back.
     public func inScan(_ x: Double, _ y: Double, _ look: Look) -> (x: Double, y: Double) {
         var (u, v) = [(x, y), (y, 1 - x), (1 - x, 1 - y), (1 - y, x)][((look.turns % 4) + 4) % 4]
@@ -178,16 +188,15 @@ extension Roll {
                 t = min(max(t, 0), 1)
                 t += k / 3 * 0.5 * (t - 0.5)
             }
-            t = min(max(t, 0), 1)
+            t = t.isNaN ? 0 : min(max(t, 0), 1)
             if kind == .blackWhite {  // macOS has no grey with the tone curve of sRGB, so the same light is written with its own
                 t = pow(t <= 0.04045 ? t / 12.92 : pow((t + 0.055) / 1.055, 2.4), 1 / 2.2)
             }
             return T(t * Float(T.max) + 0.5)
         }
 
-        let x0 = Int((crop.left * Double(raw.width)).rounded()), y0 = Int((crop.top * Double(raw.height)).rounded())
-        let w = max(Int((crop.right * Double(raw.width)).rounded()) - x0, 1), h = max(Int((crop.bottom * Double(raw.height)).rounded()) - y0, 1)
-        precondition(raw.channels == 3 && x0 >= 0 && y0 >= 0 && x0 + w <= raw.width && y0 + h <= raw.height)
+        precondition(raw.channels == 3 && raw.width > 0 && raw.height > 0)
+        let (columns, rows) = crop.pixels(raw.width, raw.height), x0 = columns.lowerBound, y0 = rows.lowerBound, w = columns.count, h = rows.count
         // where the pixel at the top left goes, and how far apart its neighbours to the right and below are
         let turns = ((look.turns % 4) + 4) % 4, wide = turns % 2 == 0 ? w : h, tall = turns % 2 == 0 ? h : w
         var (first, right, down) = [(0, 1, w), (h - 1, h, -1), (w * h - 1, -1, -w), ((w - 1) * h, -h, 1)][turns]

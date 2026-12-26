@@ -39,7 +39,7 @@ func percentiles(_ values: [Float], _ shares: [Double]) -> [Float] {
     let v = values.sorted()
     guard let last = v.indices.last else { return shares.map { _ in 0 } }
     return shares.map {
-        let at = $0 * Double(last), i = min(Int(at), last)
+        let at = min(max($0, 0), 1) * Double(last), i = Int(at)
         return v[i] + Float(at - Double(i)) * (v[min(i + 1, last)] - v[i])
     }
 }

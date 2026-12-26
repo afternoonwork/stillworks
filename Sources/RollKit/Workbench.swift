@@ -22,6 +22,7 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
     public struct Activity: Equatable {
         public enum Step: Equatable { case preview, picture, infrared, dust, export }
         public var step: Step, number = 1, count = 1, progress: Double? = nil, stopping = false
+        public var left: Double?  // seconds, known after the first picture
     }
 
     public private(set) var scanner = ScannerState.missing
@@ -220,6 +221,8 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
     private func busy(_ first: Activity.Step, _ work: () async throws -> Void) async {
         guard activity == nil else { return }
         (activity, stopped, problem) = (Activity(step: first), false, nil)
+        let awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled], reason: "Scanning")  // sleep would cut the scanner off
+        defer { ProcessInfo.processInfo.endActivity(awake) }
         do { try await work() } catch ScanError.cancelled {} catch is CancellationError {} catch { problem = error }
         activity = nil
         saveNow()
@@ -262,10 +265,11 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
         await busy(.picture) {
             guard let folder, let roll, let previewScan, let colours = colours() else { throw FilmError.noClearFilm }
             guard let source = filmSource else { throw ScanError.notFound }
-            let infrared = roll.dust && roll.kind != .blackWhite ? device?.abilities.source(.infrared) : nil, wanted = toScan
+            let infrared = roll.dust && roll.kind != .blackWhite ? device?.abilities.source(.infrared) : nil, wanted = toScan, start = Date.now
             for (n, picture) in wanted.enumerated() {
                 if stopped { throw ScanError.cancelled }
-                activity = Activity(step: .picture, number: n + 1, count: wanted.count)
+                let left = n == 0 ? nil : Date.now.timeIntervalSince(start) / Double(n) * Double(wanted.count - n)
+                activity = Activity(step: .picture, number: n + 1, count: wanted.count, left: left)
                 let area = source.area(around: picture.frame), dpi = source.resolution(atLeast: roll.dpi), name = folder.freeName()
                 let record = try await scan(source, dpi, area, to: folder.file(name + ".tif"))
                 let frame = Frame(x: record.area.x, y: record.area.y, width: record.area.width, height: record.area.height)
@@ -278,9 +282,9 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
 
                 guard let infrared, let fine = infrared.fitting(dpi) else { continue }
                 if stopped { throw ScanError.cancelled }
-                activity = Activity(step: .infrared, number: n + 1, count: wanted.count)
+                activity = Activity(step: .infrared, number: n + 1, count: wanted.count, left: left)
                 _ = try await scan(infrared, fine, area, to: folder.file(name + "-infrared.tif"))
-                activity = Activity(step: .dust, number: n + 1, count: wanted.count)
+                activity = Activity(step: .dust, number: n + 1, count: wanted.count, left: left)
                 guard var done = self.roll?[picture.id]?.scan else { continue }
                 done.infrared = name + "-infrared.tif"
                 do {
@@ -398,12 +402,14 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
         await busy(.export) {
             guard let folder, let all = roll?.pictures else { return }
             let numbered = all.enumerated().filter { ids.contains($1.id) && $1.scan != nil }
+            var failed: (any Error)?
             for (n, (number, picture)) in numbered.enumerated() {
                 if stopped { throw ScanError.cancelled }
                 activity = Activity(step: .export, number: n + 1, count: numbered.count, progress: Double(n) / Double(numbered.count))
                 let name = folder.name + String(format: " %02d", number + 1)
-                written += try await offMain { try kinds.write(picture, named: name, from: folder, to: target) }
+                do { written += try await offMain { try kinds.write(picture, named: name, from: folder, to: target) } } catch { failed = error }  // the others are still written
             }
+            if let failed { throw failed }
         }
         return written
     }

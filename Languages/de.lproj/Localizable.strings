@@ -79,7 +79,7 @@
 /* Film settings */
 "Kind" = "Art";
 "Format" = "Format";
-"%@ (found)" = "%@ (gefunden)";
+"Auto: %@" = "Auto: %@";
 "Find out" = "Herausfinden";
 "Strip" = "Streifen";
 "Show as negative" = "Als Negativ zeigen";
@@ -120,7 +120,9 @@
 "Without Dust" = "Ohne Staub";
 "Almost no dust found. The scan was left as it is." = "Es wurde fast kein Staub gefunden. Der Scan bleibt, wie er ist.";
 "The dust could not be matched with the picture. The scan was left as it is." = "Der Staub ließ sich dem Bild nicht zuordnen. Der Scan bleibt, wie er ist.";
-"Use for All Pictures" = "Für alle Bilder übernehmen";
+"Use for All Pictures" = "Für alle übernehmen";
+"Double-click to set back" = "Doppelklick setzt zurück";
+"about %lld min left" = "noch etwa %lld Min.";
 "Start Over" = "Zurücksetzen";
 
 /* Export */
