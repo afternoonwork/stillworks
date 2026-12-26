@@ -42,8 +42,8 @@ import Testing
             return (0..<3).map { c in stride(from: c, to: v.count, by: 3).reduce(0) { $0 + Double(v[$1]) } / Double(v.count / 3) }
         }
         let same = mean { _ in }, light = mean { $0.exposure = 0.5 }, warm = mean { $0.temperature = 0.5 }, pink = mean { $0.tint = 0.5 }
-        let black = mean { $0.black = 0.5 }, white = mean { $0.white = 0.5 }
-        #expect(zip(light, same).allSatisfy { $0 > $1 + 5 } && zip(white, same).allSatisfy { $0 > $1 } && zip(black, same).allSatisfy { $0 < $1 })
+        let shadows = mean { $0.shadows = 0.5 }, highlights = mean { $0.highlights = 0.5 }
+        #expect(zip(light, same).allSatisfy { $0 > $1 + 5 } && zip(highlights, same).allSatisfy { $0 > $1 } && zip(shadows, same).allSatisfy { $0 > $1 })
         #expect(warm[0] > same[0] + 5 && warm[2] < same[2] - 5 && abs(warm[1] - same[1]) < 0.01)
         #expect(pink[1] < same[1] - 5 && pink[0] > same[0] && pink[2] > same[2])
     }

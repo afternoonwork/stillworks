@@ -2,7 +2,7 @@ import Testing
 @testable import FilmKit
 
 /// Each drawn picture must lie inside its frame, with at most this much around it in mm.
-func expect(_ found: Preview.Found, _ x: Double, _ width: Double, _ pictures: [(top: Double, height: Double)], spare: Double = 1.9, _ here: SourceLocation = #_sourceLocation) {
+func expect(_ found: FilmPreview.Found, _ x: Double, _ width: Double, _ pictures: [(top: Double, height: Double)], spare: Double = 1.9, _ here: SourceLocation = #_sourceLocation) {
     let frames = found.frames.filter { abs($0.x + $0.width / 2 - x - width / 2) < 2 }
     #expect(frames.count == pictures.count, "\(frames)", sourceLocation: here)
     for (f, p) in zip(frames, pictures) {

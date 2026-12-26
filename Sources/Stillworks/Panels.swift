@@ -1,0 +1,143 @@
+import FilmKit
+import RollKit
+import SwiftUI
+
+/// Settings for the film and the next scans.
+struct FilmPanel: View {
+    @Environment(Desk.self) private var desk
+    @Environment(Workbench.self) private var bench
+
+    var body: some View {
+        @Bindable var desk = desk
+        Form {
+            if let roll = bench.roll {
+                Section("Film") {
+                    LabeledContent("Kind") { Text(roll.kind.name) }
+                    Picker("Format", selection: Binding { roll.format } set: { bench.findFrames($0) }) {
+                        if let found = bench.currentStrip?.format, roll.format == nil { Text("\(found.name) (found)").tag(FilmFormat?.none) } else { Text("Find out").tag(FilmFormat?.none) }
+                        Divider()
+                        ForEach(FilmFormat.allCases, id: \.self) { Text($0.name).tag(FilmFormat?.some($0)) }
+                    }
+                    if roll.strips.count > 1 {
+                        Picker("Strip", selection: Binding { bench.strip } set: { id in if let id { desk.selected = nil; Task { await bench.choose(id) } } }) {
+                            ForEach(Array(roll.strips.enumerated()), id: \.element.id) { Text("\($0 + 1)").tag(Strip.ID?.some($1.id)) }
+                        }
+                    }
+                    Toggle("Show as negative", isOn: $desk.asNegative)
+                }
+                Section("Scan") {
+                    Picker("Resolution", selection: Binding { roll.dpi } set: { bench.set(\.dpi, $0) }) {
+                        ForEach(Array(Set(bench.resolutions + [roll.dpi])).sorted(), id: \.self) { Text("\($0.formatted(.number.grouping(.never))) dpi").tag($0) }
+                    }
+                    Toggle("Take out dust", isOn: Binding { roll.dust && roll.kind != .blackWhite && bench.findsDust } set: { bench.set(\.dust, $0) })
+                        .disabled(roll.kind == .blackWhite || !bench.findsDust)
+                    if roll.kind == .blackWhite { note("The silver in black and white film stops infrared light, so dust cannot be told from the picture.") }
+                    else if bench.device != nil && !bench.findsDust { note("This scanner has no infrared light to find dust.") }
+                }
+                if let strip = bench.currentStrip {
+                    Section("Clear film") {
+                        if strip.base == nil { note("No clear film was found. Without it the colours cannot be worked out.") }
+                        Button("Point at Clear Film") { desk.pointing = .clearFilm }.disabled(roll.kind == .slide || bench.activity != nil)
+                    }
+                    if strip.hidden { Section { Label("The holder seems to cover part of a picture. Move the film a little and choose Preview again.", systemImage: "exclamationmark.triangle") } }
+                }
+            }
+        }.formStyle(.grouped)
+    }
+
+    private func note(_ text: LocalizedStringKey) -> some View { Text(text).font(.callout).foregroundStyle(.secondary) }
+}
+
+/// The controls for one picture.
+struct PicturePanel: View {
+    @Environment(Desk.self) private var desk
+    @Environment(Workbench.self) private var bench
+
+    var body: some View {
+        @Bindable var desk = desk
+        Form {
+            if let id = desk.selected, let picture = bench.roll?[id], let scan = picture.scan {
+                Section("Light") {
+                    Control("Exposure", picture, \.exposure)
+                    Control("Contrast", picture, \.contrast)
+                    Control("Shadows", picture, \.shadows)
+                    Control("Highlights", picture, \.highlights)
+                }
+                if scan.roll.kind != .blackWhite {
+                    Section("Colour") {
+                        Control("Warmth", picture, \.temperature)
+                        Control("Magenta", picture, \.tint)
+                        Button("Pick Grey") { desk.pointing = .neutral }.help("Click something that was grey or white, and the colours follow")
+                    }
+                }
+                Section("Picture") {
+                    HStack {
+                        Button("Turn Left", systemImage: "rotate.left") { desk.turn(-1) }
+                        Button("Turn Right", systemImage: "rotate.right") { desk.turn(1) }
+                        Button("Mirror", systemImage: "arrow.left.and.right.righttriangle.left.righttriangle.right") { desk.mirror() }
+                        Spacer()
+                        Toggle("Crop", systemImage: "crop", isOn: $desk.cropping).toggleStyle(.button)
+                    }.labelStyle(.iconOnly)
+                    if scan.clean != nil {
+                        Toggle("Without dust", isOn: Binding { picture.dustOut } set: { on in desk.change("Without Dust") { $0.dustOut = on } })
+                    } else if let left = scan.dustLeft { Text(left.text).font(.callout).foregroundStyle(.secondary) }
+                }
+                Section {
+                    Button("Use for All Pictures") { desk.useForAll() }.disabled(desk.shown.count < 2)
+                    Button("Start Over") { desk.startOver() }.disabled(picture.look == Picture(frame: scan.frame).look && picture.crop == nil)
+                }
+            }
+        }.formStyle(.grouped)
+    }
+}
+
+/// A slider that shows its change at once and can be undone as one step. A double click on its name sets it back.
+private struct Control: View {
+    @Environment(Workbench.self) private var bench
+    let name: LocalizedStringResource, picture: Picture, key: WritableKeyPath<Look, Double>
+    @State private var before: Picture?
+
+    init(_ name: LocalizedStringResource, _ picture: Picture, _ key: WritableKeyPath<Look, Double>) { (self.name, self.picture, self.key) = (name, picture, key) }
+
+    var body: some View {
+        let value = picture.look[keyPath: key]
+        VStack(alignment: .leading, spacing: 2) {
+            HStack {
+                Text(name)
+                Spacer()
+                Text((value * 100).formatted(.number.precision(.fractionLength(0)).sign(strategy: .always(includingZero: false)))).monospacedDigit().foregroundStyle(.secondary)
+            }
+            .contentShape(.rect)
+            .onTapGesture(count: 2) { bench.change(picture.id, String(localized: name)) { $0.look[keyPath: key] = 0 } }
+            Slider(value: Binding { value } set: { new in
+                var p = picture
+                p.look[keyPath: key] = abs(new) < 0.02 ? 0 : new
+                if before == nil { bench.change([p], String(localized: name)) } else { bench.show(p) }
+            }, in: -1...1) { pulling in
+                if pulling { before = picture } else if let old = before, let now = bench.roll?[picture.id] { bench.change([now], String(localized: name), from: [old]); before = nil }
+            }
+            .labelsHidden().controlSize(.small)
+            .accessibilityLabel(Text(name))
+        }
+    }
+}
+
+extension Desk {
+    func turn(_ by: Int) { change("Turn") { $0.look.turns = (($0.look.turns + by) % 4 + 4) % 4 } }
+
+    /// Mirrors left and right as shown, whichever way the picture is turned.
+    func mirror() { change("Mirror") { $0.look.mirrored.toggle(); if $0.look.turns % 2 != 0 { $0.look.turns = (4 - $0.look.turns) % 4 } } }
+
+    /// The light and colour of this picture for all others. Turning and cropping stay.
+    func useForAll() {
+        guard let selected, let look = bench.roll?[selected]?.look else { return }
+        bench.change(shown.map { p in
+            var p = p, new = look
+            (new.turns, new.mirrored) = (p.look.turns, p.look.mirrored)
+            p.look = new
+            return p
+        }, String(localized: "Use for All Pictures"))
+    }
+
+    func startOver() { change("Start Over") { $0.look = Picture(frame: $0.scan?.frame ?? $0.frame).look; $0.crop = nil } }
+}

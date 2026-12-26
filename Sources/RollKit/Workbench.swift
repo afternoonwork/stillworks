@@ -31,7 +31,7 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
     public var problem: (any Error)?  // what went wrong last, until the user has read it
 
     public private(set) var strip: Strip.ID? { didSet { if strip != oldValue { (previewScan, previewImage, measured) = (nil, nil, nil) } } }
-    public private(set) var previewScan: Preview?
+    public private(set) var previewScan: FilmPreview?
     public private(set) var previewImage: CGImage?
     /// Small pictures of the frames, from the preview until they are scanned.
     public private(set) var images: [Picture.ID: CGImage] = [:]
@@ -67,17 +67,26 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
     }
 
     public func connect() async {
+        if case .connecting = scanner { return }
         guard activity == nil else { return }
         guard let known = USB.scanners().first else { scanner = .missing; return }
         scanner = .connecting(known.names[0])
         do {
-            let found = try await offMain { try FilmScanner.connect(known) }
+            let found = try await answer(of: known)
             guard found.abilities.source(.film) != nil else {
                 found.sane.cleanUp()
                 throw ScanError.notAvailable("film")
             }
             scanner = .ready(found)
         } catch { scanner = .failed(error as? ScanError ?? .other("\(error)")) }
+    }
+
+    /// A scanner that was just switched on needs some seconds before it answers.
+    private func answer(of known: KnownScanner) async throws -> FilmScanner {
+        for _ in 0..<3 {
+            do { return try await offMain { try FilmScanner.connect(known) } } catch ScanError.notReady { try await Task.sleep(for: .seconds(4)) }
+        }
+        return try await offMain { try FilmScanner.connect(known) }
     }
 
     // MARK: Rolls
@@ -142,7 +151,7 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
         do {
             let (scan, image) = try await offMain {
                 let raw = try RawScan.read(url).scan
-                return (Preview(raw, dpi: s.dpi, kind: kind, empty: s.empty), try raw.onLightTable().image())
+                return (FilmPreview(raw, dpi: s.dpi, kind: kind, empty: s.empty), try raw.onLightTable().image())
             }
             guard strip == s.id else { return }
             (previewScan, previewImage) = (scan, image)
@@ -225,7 +234,7 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
             _ = try await scan(source, dpi, nil, to: folder.file(name))
             activity?.progress = nil
             let (found, image, base) = try await offMain {
-                let raw = try RawScan.read(folder.file(name)).scan, found = Preview(raw, dpi: Double(dpi), kind: kind)
+                let raw = try RawScan.read(folder.file(name)).scan, found = FilmPreview(raw, dpi: Double(dpi), kind: kind)
                 return (found, try raw.onLightTable().image(), kind == .slide ? found.empty : try? found.clearFilm())
             }
             let new = Strip(preview: name, dpi: Double(dpi), empty: found.empty, base: base)

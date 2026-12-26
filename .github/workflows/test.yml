@@ -23,3 +23,4 @@ jobs:
           cp vendor/sane-arm64/scanimage vendor/sane/scanimage
       - run: vendor/sane/scanimage --version
       - run: swift test -c release -Xswiftc -enable-testing  # picture work is many times slower without optimising
+      - run: Scripts/check_languages.sh

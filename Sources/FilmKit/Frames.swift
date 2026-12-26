@@ -47,7 +47,7 @@ public struct Opening: Codable, Sendable, Equatable {
 }
 
 /// A scan of the whole film area at low resolution, from which openings, clear film and frames are found.
-public struct Preview: Sendable {
+public struct FilmPreview: Sendable {
     static let dark: Float = 0.008  // of the empty light: a holder lets nothing through, the densest negative three times this
     static let open: Float = 0.03  // of the empty light: more than the glow of a holder beside bright film
     static let film: Float = 0.8  // of the empty light: all film swallows more than this lets through
@@ -56,7 +56,7 @@ public struct Preview: Sendable {
     public let raw: RawScan
     public let empty: [Float]
     public let openings: [Opening]
-    let mm: Double  // pixels in one mm
+    public let mm: Double  // pixels in one mm
     let mean: [Float]
 
     /// empty: the light without film if it was measured. Otherwise it is taken from the preview.

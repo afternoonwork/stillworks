@@ -23,10 +23,8 @@ public enum USB {
         return found
     }
 
-    /// Scanners that are plugged in and in our list, the best supported first.
-    public static func scanners() -> [KnownScanner] {
-        devices().compactMap { KnownScanner.find($0.number) }.sorted { ($0.level, $0.film ? 0 : 1) < ($1.level, $1.film ? 0 : 1) }
-    }
+    /// Scanners that are plugged in and in our list, the best for film first.
+    public static func scanners() -> [KnownScanner] { devices().compactMap { KnownScanner.find($0.number) }.sorted(by: KnownScanner.better) }
 
     /// Says so whenever something is plugged in or out, and once at the start.
     public static func changes() -> AsyncStream<Void> {

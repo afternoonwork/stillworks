@@ -7,8 +7,7 @@ public struct Look: Codable, Sendable, Equatable {
     public var exposure = 0.0, contrast = 0.0
     public var temperature = 0.0  // above 0 is warmer
     public var tint = 0.0  // above 0 is more magenta
-    public var black = 0.0  // above 0 makes shadows darker
-    public var white = 0.0  // above 0 makes highlights brighter
+    public var shadows = 0.0, highlights = 0.0  // above 0 is brighter
     public var turns = 0  // quarter turns clockwise
     public var mirrored = false  // for film scanned from the wrong side
     public init() {}
@@ -162,7 +161,7 @@ extension Roll {
     public func developed<T: Shade>(_ raw: RawScan, _ p: Points, look: Look = Look(), crop: Crop = Crop(), as: T.Type = T.self) -> Raster<T> {
         let shift: [Float] = kind == .blackWhite ? [0, 0, 0] :
             [Float(look.temperature + look.tint / 2), Float(-look.tint), Float(-look.temperature + look.tint / 2)]
-        let lo = 0.25 * Float(look.black), hi = 1 - 0.25 * Float(look.white)
+        let lo = -0.25 * Float(look.shadows), hi = 1 - 0.25 * Float(look.highlights)
         let k = max((kind == .slide ? 0 : 2.4) + 3 * Float(look.contrast), -3)
         func s(_ z: Float) -> Float { 1 / (1 + exp(-z)) }
         let low = s(-k / 2), high = s(k / 2)

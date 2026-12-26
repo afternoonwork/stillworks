@@ -1,0 +1,216 @@
+import FilmKit
+import RollKit
+import SwiftUI
+
+/// Turns places on the glass in mm into places on the screen. The film lies on its side, as on a light table: the top of the glass is on the left.
+private struct Table {
+    let area: CGRect  // mm on the glass
+    let scale: Double, offset: CGPoint
+
+    init(_ strip: Strip, _ preview: FilmPreview, in size: CGSize) {
+        var all = preview.openings.map { CGRect(x: $0.x, y: $0.top, width: $0.width, height: $0.film - $0.top) }
+        all += strip.pictures.map { CGRect($0.frame) }
+        area = all.isEmpty ? CGRect(origin: .zero, size: preview.size) : all.dropFirst().reduce(all[0]) { $0.union($1) }.insetBy(dx: -6, dy: -6)
+        scale = min(size.width / area.height, size.height / area.width)
+        offset = CGPoint(x: (size.width - area.height * scale) / 2, y: (size.height - area.width * scale) / 2)
+    }
+
+    func screen(_ f: Frame) -> CGRect {
+        CGRect(x: offset.x + (f.y - area.minY) * scale, y: offset.y + (area.maxX - f.x - f.width) * scale, width: f.height * scale, height: f.width * scale)
+    }
+    var visible: CGRect { CGRect(origin: offset, size: CGSize(width: area.height * scale, height: area.width * scale)) }
+    func glass(_ p: CGPoint) -> CGPoint { CGPoint(x: area.maxX - (p.y - offset.y) / scale, y: area.minY + (p.x - offset.x) / scale) }
+}
+
+private extension CGRect { init(_ f: Frame) { self.init(x: f.x, y: f.y, width: f.width, height: f.height) } }
+private extension FilmPreview { var size: CGSize { CGSize(width: Double(raw.width) / mm, height: Double(raw.height) / mm) } }
+
+/// The film as it lies in the holder. Frames show their picture in its place and can be moved.
+struct FilmView: View {
+    @Environment(Desk.self) private var desk
+    @Environment(Workbench.self) private var bench
+    @State private var moving: (id: Picture.ID, frame: Frame)?  // while the mouse pulls
+    @State private var drawn: Frame?
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        if let strip = bench.currentStrip, let preview = bench.previewScan, let image = bench.previewImage {
+            GeometryReader { space in
+                let table = Table(strip, preview, in: space.size), whole = table.screen(Frame(x: 0, y: 0, width: preview.size.width, height: preview.size.height))
+                ZStack(alignment: .topLeading) {
+                    Image(decorative: image, scale: 1).resizable()
+                        .frame(width: whole.height, height: whole.width).rotationEffect(.degrees(-90))
+                        .position(x: whole.midX, y: whole.midY)
+                        .contentShape(.rect)
+                        .gesture(drawing(table))
+                        .onTapGesture { click($0, table) }
+                    if desk.pointing != .clearFilm {
+                        ForEach(Array(strip.pictures.enumerated()), id: \.element.id) { n, picture in
+                            FrameView(picture: picture, number: n + 1, rect: table.screen(moving?.id == picture.id ? moving!.frame : picture.frame), scale: table.scale) { frame, done in
+                                if done { moving = nil; bench.change(picture.id, String(localized: "Move Frame")) { $0.frame = frame } } else { moving = (picture.id, frame) }
+                            }
+                        }
+                    }
+                    if let drawn {
+                        let r = table.screen(drawn)
+                        Rectangle().strokeBorder(Color.accent, lineWidth: 2).frame(width: r.width, height: r.height).position(x: r.midX, y: r.midY)
+                    }
+                }
+                .clipShape(Path(table.visible)).contentShape(Path(table.visible))
+            }
+            .padding(20)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if desk.pointing == .clearFilm { Hint("Click a gap between two pictures, where the film is clear.") }
+            }
+            .focusable().focusEffectDisabled().focused($focused).onAppear { focused = true }
+            .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow]) { press in
+                press.modifiers.contains(.option) ? move(press.key) : desk.step(press.key == .leftArrow || press.key == .upArrow ? -1 : 1)
+                return .handled
+            }
+            .onKeyPress(.space) { desk.change("Choose Pictures") { $0.wanted.toggle() }; return .handled }
+            .onKeyPress(.escape) { desk.pointing = nil; return .handled }
+            .onDeleteCommand { remove() }
+        } else if bench.currentStrip != nil {
+            ProgressView().controlSize(.large)
+        } else {
+            VStack(spacing: 10) {
+                Text("No preview yet").font(.title2.weight(.semibold))
+                Text(bench.device == nil ? "Switch the scanner on. Stillworks finds it by itself." : "Put the film into the holder and choose Preview.")
+            }.foregroundStyle(.white)
+        }
+    }
+
+    private func move(_ key: KeyEquivalent) {
+        let step = 0.25, way: (x: Double, y: Double) = [.leftArrow: (0, -step), .rightArrow: (0, step), .upArrow: (step, 0), .downArrow: (-step, 0)][key]!
+        guard let id = desk.selected, bench.roll?[id]?.wanted == true else { return }
+        desk.change("Move Frame") { $0.frame.x += way.x; $0.frame.y += way.y }
+    }
+
+    private func remove() {
+        guard let id = desk.selected else { return }
+        desk.step(1)
+        bench.remove(id, String(localized: "Remove Frame"))
+    }
+
+    private func click(_ place: CGPoint, _ table: Table) {
+        focused = true
+        guard desk.pointing == .clearFilm else { desk.selected = nil; return }
+        let p = table.glass(place)
+        desk.pointing = nil
+        bench.pickClearFilm(x: p.x, y: p.y)
+    }
+
+    /// Pulling over free film draws a new frame.
+    private func drawing(_ table: Table) -> some Gesture {
+        DragGesture(minimumDistance: 6)
+            .onChanged {
+                let a = table.glass($0.startLocation), b = table.glass($0.location)
+                drawn = Frame(x: min(a.x, b.x), y: min(a.y, b.y), width: abs(a.x - b.x), height: abs(a.y - b.y))
+            }
+            .onEnded { _ in
+                if let drawn, drawn.width > 5, drawn.height > 5 {
+                    let new = Picture(frame: drawn)
+                    bench.add(new, String(localized: "Add Frame"))
+                    desk.selected = new.id
+                }
+                drawn = nil
+            }
+    }
+}
+
+/// One frame: its picture, a tick if it is to be scanned, and handles while it is chosen.
+private struct FrameView: View {
+    @Environment(Desk.self) private var desk
+    @Environment(Workbench.self) private var bench
+    let picture: Picture, number: Int, rect: CGRect, scale: Double
+    let moved: (Frame, Bool) -> Void
+    @State private var start: Frame?
+
+    private var chosen: Bool { desk.selected == picture.id }
+
+    var body: some View {
+        ZStack {
+            if !desk.asNegative, let image = bench.images[picture.id] {
+                let side = picture.look.turns % 2 != 0
+                Image(decorative: image, scale: 1).resizable()
+                    .frame(width: side ? rect.width : rect.height, height: side ? rect.height : rect.width)
+                    .rotationEffect(.degrees(-90 - 90 * Double(picture.look.turns)))
+                    .frame(width: rect.width, height: rect.height)
+                    .opacity(picture.wanted || picture.scan != nil ? 1 : 0.35)
+            }
+            Rectangle().strokeBorder(chosen ? Color.accent : .white.opacity(0.7), lineWidth: chosen ? 3 : 1)
+        }
+        .overlay(alignment: .topLeading) { badge.padding(6) }
+        .contentShape(.rect)
+        .gesture(TapGesture(count: 2).onEnded { if picture.scan != nil { desk.selected = picture.id; desk.show(.pictures) } })
+        .simultaneousGesture(TapGesture().onEnded { desk.selected = picture.id })
+        .gesture(pull { f, x, y in f.x += x; f.y += y })
+        .overlay { if chosen && picture.wanted { handles } }
+        .frame(width: rect.width, height: rect.height)
+        .position(x: rect.midX, y: rect.midY)
+        .contextMenu {
+            Button(picture.wanted ? "Leave Out" : picture.scan == nil ? "Scan This Picture" : "Scan Again") { toggle() }
+            Button("Remove Frame", role: .destructive) { bench.remove(picture.id, String(localized: "Remove Frame")) }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Picture \(number)")
+        .accessibilityValue(picture.wanted ? "will be scanned" : picture.scan != nil ? "scanned" : "left out")
+        .accessibilityAddTraits(chosen ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction { desk.selected = picture.id }
+        .accessibilityAction(named: "Choose or leave out") { toggle() }
+    }
+
+    private var badge: some View {
+        Button(action: toggle) {
+            Label { Text("\(number)").monospacedDigit() } icon: {
+                Image(systemName: picture.wanted ? "checkmark.circle.fill" : picture.scan != nil ? "photo.fill" : "circle")
+            }
+            .font(.callout.weight(.semibold)).padding(.horizontal, 7).padding(.vertical, 3)
+            .foregroundStyle(.white).background(.black.opacity(0.6), in: .capsule)
+        }
+        .buttonStyle(.plain)
+        .help(picture.wanted ? "Will be scanned. Click to leave it out." : picture.scan != nil ? "Scanned. Click to scan it again." : "Left out. Click to scan it.")
+    }
+
+    private func toggle() { bench.change(picture.id, String(localized: "Choose Pictures")) { $0.wanted.toggle() } }
+
+    /// Changes the frame by the way of the mouse, in mm on the glass.
+    private func pull(_ edit: @escaping (inout Frame, Double, Double) -> Void) -> some Gesture {
+        func frame(_ way: CGSize) -> Frame {
+            var f = start ?? picture.frame
+            edit(&f, -way.height / scale, way.width / scale)
+            return f
+        }
+        return DragGesture(minimumDistance: 3, coordinateSpace: .global)
+            .onChanged {
+                guard picture.wanted else { return }
+                if start == nil { start = picture.frame; desk.selected = picture.id }
+                moved(frame($0.translation), false)
+            }
+            .onEnded { if start != nil { moved(frame($0.translation), true) }; start = nil }
+    }
+
+    /// The middle of each side can be pulled. Left and right on the screen are the start and end along the film.
+    private var handles: some View {
+        ZStack {
+            handle(.leading) { f, _, y in let y = min(y, f.height - 5); f.y += y; f.height -= y }
+            handle(.trailing) { f, _, y in f.height = max(f.height + y, 5) }
+            handle(.top) { f, x, _ in f.width = max(f.width + x, 5) }
+            handle(.bottom) { f, x, _ in let x = min(x, f.width - 5); f.x += x; f.width -= x }
+        }
+    }
+
+    private func handle(_ side: Alignment, _ edit: @escaping (inout Frame, Double, Double) -> Void) -> some View {
+        let upright = side == .leading || side == .trailing
+        return Capsule().fill(Color.accent).stroke(.white, lineWidth: 1).frame(width: upright ? 7 : 26, height: upright ? 26 : 7)
+            .contentShape(.rect.inset(by: -8)).gesture(pull(edit))
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: side)
+    }
+}
+
+/// One line over the picture that says what to do now.
+struct Hint: View {
+    let text: LocalizedStringKey
+    init(_ text: LocalizedStringKey) { self.text = text }
+    var body: some View { Text(text).padding(.horizontal, 14).padding(.vertical, 8).background(.regularMaterial, in: .capsule).padding(.top, 12) }
+}

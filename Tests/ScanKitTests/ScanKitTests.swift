@@ -15,6 +15,14 @@ func folder() throws -> URL {
 let hasSane = FileManager.default.isExecutableFile(atPath: Files.sane.appendingPathComponent("scanimage").path)
 
 @Suite struct ScannerList {
+    @Test func theBestScannerForFilmComesFirst() {
+        func one(_ name: String, _ level: Level, film: Bool) -> KnownScanner {
+            KnownScanner(vendor: 1, product: 1, names: [name], driver: "", level: level, reason: .none, film: film)
+        }
+        let all = [one("old", .unsupported, film: true), one("office", .tested, film: false), one("film", .limited, film: true), one("better film", .expected, film: true)]
+        #expect(all.sorted(by: KnownScanner.better).map { $0.names[0] } == ["better film", "film", "office", "old"])
+    }
+
     @Test func knowsTheImportantModels() {
         func find(_ v: UInt16, _ p: UInt16) -> KnownScanner? { .find(USBNumber(vendor: v, product: p)) }
         #expect(find(0x04a9, 0x1901)?.level == .tested)

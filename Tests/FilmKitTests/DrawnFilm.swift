@@ -51,9 +51,9 @@ struct DrawnFilm {
         }
     }
 
-    func preview(measured: [Float]? = nil) -> Preview { Preview(raw, dpi: dpi, kind: kind, empty: measured) }
+    func preview(measured: [Float]? = nil) -> FilmPreview { FilmPreview(raw, dpi: dpi, kind: kind, empty: measured) }
 
-    func found(_ wanted: FilmFormat? = nil) throws -> Preview.Found {
+    func found(_ wanted: FilmFormat? = nil) throws -> FilmPreview.Found {
         let p = preview()
         return p.frames(Roll(kind: kind, empty: p.empty, base: kind == .slide ? p.empty : try p.clearFilm()), wanted: wanted)
     }

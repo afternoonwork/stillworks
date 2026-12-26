@@ -66,14 +66,14 @@ do {
         print("\n\(r.file): \(r.pixels[0]) x \(r.pixels[1]), \(r.bits) bits, \(r.seconds) s")
     case "frames" where words.count == 3 || words.count == 4:
         guard let kind = FilmKind(rawValue: words[2]) else { fail(help) }
-        let (raw, dpi) = try scan(words[1]), preview = Preview(raw, dpi: dpi, kind: kind)
-        struct Answer: Encodable { let empty: [Float], openings: [Opening], base: [Float], found: Preview.Found }
+        let (raw, dpi) = try scan(words[1]), preview = FilmPreview(raw, dpi: dpi, kind: kind)
+        struct Answer: Encodable { let empty: [Float], openings: [Opening], base: [Float], found: FilmPreview.Found }
         let base = kind == .slide ? preview.empty : try preview.clearFilm()
         let found = preview.frames(Roll(kind: kind, empty: preview.empty, base: base), wanted: words.count == 4 ? FilmFormat(rawValue: words[3]) : nil)
         try json(Answer(empty: preview.empty, openings: preview.openings, base: base, found: found))
     case "develop" where words.count == 7:
         guard let kind = FilmKind(rawValue: words[2]), let x = Double(words[4]), let y = Double(words[5]) else { fail(help) }
-        let (raw, dpi) = try scan(words[1]), preview = Preview(raw, dpi: dpi, kind: kind)
+        let (raw, dpi) = try scan(words[1]), preview = FilmPreview(raw, dpi: dpi, kind: kind)
         var roll = Roll(kind: kind, empty: preview.empty, base: kind == .slide ? preview.empty : try preview.clearFilm())
         roll = roll.measured(preview.frames(roll).frames.map(preview.part))
         let (full, fine) = try scan(words[3], x: x, y: y), small = full.small()

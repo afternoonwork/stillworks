@@ -1,0 +1,134 @@
+import AppKit
+import FilmKit
+import RollKit
+import SwiftUI
+import Testing
+@testable import Stillworks
+
+/// Opens the real window with a recorded or drawn film and goes through its states.
+/// STILLWORKS_SHOTS=<folder> saves a picture of each, STILLWORKS_RECORDING=<scan.tif> uses a real scan of the film area.
+@MainActor @Suite(.serialized) final class WindowTests {
+    static let shots = ProcessInfo.processInfo.environment["STILLWORKS_SHOTS"].map { URL(fileURLWithPath: $0) }
+    let home = FileManager.default.temporaryDirectory.appendingPathComponent("stillworks-\(UUID().uuidString)")
+    let desk: Desk, window: NSWindow
+
+    init() throws {
+        NSApplication.shared.setActivationPolicy(.accessory)
+        let bench: Workbench
+        if let path = ProcessInfo.processInfo.environment["STILLWORKS_RECORDING"] {
+            let film = try RawScan.read(URL(fileURLWithPath: path))
+            bench = Workbench(device: RecordedScanner(film: film.scan, dpi: film.dpi, seconds: 0.5))
+        } else { bench = Workbench(device: RecordedScanner(film: Self.drawn(), dpi: 150)) }
+        desk = Desk(bench: bench, remembers: false)
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1280, height: 800), styleMask: [.titled, .resizable, .closable, .fullSizeContentView], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentViewController = NSHostingController(rootView: MainWindow().environment(desk).environment(bench).tint(.accent))
+        window.setContentSize(NSSize(width: 1280, height: 800))
+        window.orderBack(nil)
+    }
+    deinit { try? FileManager.default.removeItem(at: home) }
+
+    /// Two strips of three pictures.
+    static func drawn() -> RawScan {
+        let mm = 150 / 25.4, w = Int(110 * mm), h = Int(150 * mm), clear: [Double] = [27000, 12000, 7000]
+        var film = RawScan(width: w, height: h, channels: 3, values: [UInt16](repeating: 280, count: w * h * 3))
+        for y in 0..<h { for x in 0..<w {
+            let px = (Double(x) / mm - 15).truncatingRemainder(dividingBy: 45), py = Double(y) / mm - 22
+            guard px >= 0, px < 24.6, py >= 0, py < 116 else { continue }
+            let along = (py - 1).truncatingRemainder(dividingBy: 38), picture = py > 1 && along < 36
+            for c in 0..<3 {
+                let light = 0.5 + 0.3 * sin(px / 4 + Double(c)) * cos(along / 5) + 0.1 * sin(px * 1.7) * sin(along * 1.3)
+                film[x, y, c] = UInt16(clear[c] * (picture ? pow(10, -1.2 * light - 0.15) : 1))
+            }
+        } }
+        return film
+    }
+
+    func until(_ done: () -> Bool) async throws {
+        for _ in 0..<1500 where !done() { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(done())
+    }
+
+    /// Lets the window draw, then checks that it shows something and saves it if wanted.
+    func look(_ name: String) async throws {
+        try await Task.sleep(for: .milliseconds(350))
+        window.displayIfNeeded()
+        let view = try #require(window.contentView?.superview), picture = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))  // with its title bar
+        view.cacheDisplay(in: view.bounds, to: picture)
+        #expect(picture.pixelsWide > 900)
+        guard let folder = Self.shots else { return }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try picture.representation(using: .png, properties: [:])?.write(to: folder.appendingPathComponent(name + ".png"))
+    }
+
+    @Test func fromAnEmptyWindowToFinishedPictures() async throws {
+        defer { window.close() }
+        try await look("1-welcome")
+        desk.create(home.appendingPathComponent("Garden"), .colour)
+        try await look("2-new-roll")
+        desk.bench.set(\.dpi, 600)
+        await desk.bench.preview()
+        #expect(desk.bench.problem == nil)
+        let pictures = desk.shown
+        #expect(pictures.count >= 3)
+        try await until { desk.bench.images.count == pictures.count }
+        desk.selected = pictures[1].id
+        try await look("3-film")
+        desk.asNegative = true
+        try await look("4-negative")
+        desk.asNegative = false
+        desk.pointing = .clearFilm
+        try await look("5-clear-film")
+        desk.pointing = nil
+        window.appearance = NSAppearance(named: .darkAqua)
+        let running = Task { await desk.bench.scanPictures() }
+        try await until { desk.bench.activity?.number == 2 }
+        try await look("6-scanning-dark")
+        await running.value
+        #expect(desk.bench.problem == nil && desk.bench.toScan.isEmpty)
+        desk.show(.pictures)
+        desk.selected = pictures[1].id
+        try await look("7-pictures-dark")
+        window.appearance = NSAppearance(named: .aqua)
+        desk.change("Exposure") { $0.look.exposure = 0.3; $0.look.temperature = 0.2 }
+        desk.turn(1)
+        try await look("8-changed")
+        desk.cropping = true
+        try await look("9-crop")
+        desk.cropping = false
+        desk.zoomed = true
+        try await look("10-actual-size")
+        desk.zoomed = false
+        desk.mirror()
+        desk.useForAll()
+        #expect(desk.shown.allSatisfy { $0.look.exposure == 0.3 } && desk.shown.count { $0.look.mirrored } == 1)
+        desk.startOver()
+        #expect(desk.bench.roll?[pictures[1].id]?.look == pictures[1].look)
+        desk.exporting = true
+        try await look("11-export")
+        desk.exporting = false
+    }
+
+    @Test func arrowsAndErrors() async throws {
+        defer { window.close() }
+        desk.step(1)
+        #expect(desk.selected == nil)
+        desk.create(home.appendingPathComponent("Arrows"), .slide)
+        desk.create(home.appendingPathComponent("Arrows"), .colour)
+        #expect(desk.bench.problem != nil && desk.bench.roll?.kind == .slide)
+        try await look("12-error")
+        desk.bench.problem = nil
+        desk.create(home.appendingPathComponent("Arrows 2"), .colour)
+        await desk.bench.preview()
+        let all = desk.shown.map(\.id)
+        desk.step(1)
+        #expect(desk.selected == all.first)
+        desk.step(-1)
+        #expect(desk.selected == all.first)
+        for _ in 0..<20 { desk.step(1) }
+        #expect(desk.selected == all.last)
+        desk.show(.pictures)
+        #expect(desk.selected == nil)  // nothing scanned yet
+        try await look("13-no-scans")
+    }
+}

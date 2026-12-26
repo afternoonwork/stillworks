@@ -11,6 +11,11 @@
   - Dust: all 12 colour negatives lined up without knowing the stretch, 1 to 4 s each. Night slides mostly cannot be lined up, as in ArgyScan, and stay as they are.
   - Drawn film for what we have no scans of: previews of 100 to 200 dpi, film without a holder, holders with bars, mounted slides, half frames, 6x4.5 to 6x12.
 
+- Step 4, the app: rolls, preview, frames, scanning, settings, dust, crop, export, undo, menus, light and dark, English and German.
+  - A test opens the real window and goes from an empty start to exported files, with a drawn film or a recorded scan. `STILLWORKS_SHOTS=<folder>` keeps its pictures.
+  - `Scripts/check_languages.sh` finds texts that are missing in a language or no longer used.
+  - `Scripts/build_app.sh` makes one app for both processors. Started on Intel in German.
+
 ## Known limits
 - An opening filled with night slides from end to end shows no edges and is not found. Its frames must be drawn by hand.
 - Film must run along the long side of the glass. Bare film finds its frames only with its sprocket holes at the sides.
@@ -19,6 +24,9 @@
 ## Not tested
 - Any other scanner. A real scanner on Apple silicon. The words of the drivers other than pixma.
 - Unplugging during a scan.
+- The app with a real scanner: so far only the command line tool has used one. The waiting for a scanner that was just switched on.
+- VoiceOver and working with the keys only, from start to end.
 
 ## Next
-- Step 4, the app.
+- Try step 4 with the 8800F.
+- Step 5: film scanners without a holder view, 8-bit and odd resolutions, measurement without film, "Test my scanner".
