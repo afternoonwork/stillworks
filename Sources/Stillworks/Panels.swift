@@ -13,11 +13,11 @@ struct FilmPanel: View {
             Section("Scanner") { ScannerStatus() }
             if let roll = bench.roll {
                 Section("Film") {
-                    Picker("Kind", selection: Binding { roll.kind } set: { kind in Task { await bench.setKind(kind) } }) {
+                    Picker("Type", selection: Binding { roll.kind } set: { kind in Task { await bench.setKind(kind) } }) {
                         ForEach(FilmKind.allCases, id: \.self) { Text($0.name).tag($0) }
                     }.disabled(!bench.canChangeKind).help("Can be changed until the first picture is scanned")
                     Picker("Format", selection: Binding { roll.format } set: { bench.findFrames($0) }) {
-                        if let found = bench.currentStrip?.format, roll.format == nil { Text("Auto: \(found.name)").tag(FilmFormat?.none) } else { Text("Find out").tag(FilmFormat?.none) }
+                        if let found = bench.currentStrip?.format, roll.format == nil { Text("Auto: \(found.name)").tag(FilmFormat?.none) } else { Text("Auto").tag(FilmFormat?.none) }
                         Divider()
                         ForEach(FilmFormat.allCases, id: \.self) { Text($0.name).tag(FilmFormat?.some($0)) }
                     }
@@ -32,20 +32,20 @@ struct FilmPanel: View {
                     Picker("Resolution", selection: Binding { roll.dpi } set: { bench.set(\.dpi, $0) }) {
                         ForEach(Array(Set(bench.resolutions + [roll.dpi])).sorted(), id: \.self) { Text("\($0.formatted(.number.grouping(.never))) dpi").tag($0) }
                     }
-                    Toggle("Take out dust", isOn: Binding { roll.dust && roll.kind != .blackWhite && bench.findsDust } set: { bench.set(\.dust, $0) })
+                    Toggle("Remove dust", isOn: Binding { roll.dust && roll.kind != .blackWhite && bench.findsDust } set: { bench.set(\.dust, $0) })
                         .disabled(roll.kind == .blackWhite || !bench.findsDust)
-                    if roll.kind == .blackWhite { note("The silver in black and white film stops infrared light, so dust cannot be told from the picture. If it was developed in colour chemistry (C-41), choose colour negative.") }
-                    else if bench.device != nil && !bench.findsDust { note("This scanner has no infrared light to find dust.") }
+                    if roll.kind == .blackWhite { note("Not possible with black and white film, because its silver blocks the infrared light that finds dust. For black and white film developed in colour chemistry (C-41), choose Colour negative.") }
+                    else if bench.device != nil && !bench.findsDust { note("Not possible with this scanner. It has no infrared light to find dust.") }
                 }
                 if let strip = bench.currentStrip {
                     Section("Clear film") {
                         if bench.previewScan?.single == true && roll.kind != .slide {
-                            note("This scanner sees one picture at a time. For the best colours, first preview a piece of the film without a picture.")
+                            note("This scanner sees one picture at a time. For the best colours, preview a blank piece of the film first.")
                         }
-                        if strip.base == nil { note("No clear film was found. Without it the colours cannot be worked out.") }
-                        Button("Point at Clear Film") { desk.pointing = .clearFilm }.disabled(roll.kind == .slide || bench.activity != nil)
+                        if strip.base == nil { note("No clear film was found. Stillworks needs it to work out the colours. Pick a gap between two pictures.") }
+                        Button("Pick Clear Film") { desk.pointing = .clearFilm }.help("The colours of negatives are worked out from the clear film between the pictures. Pick it yourself if they look wrong.").disabled(roll.kind == .slide || bench.activity != nil)
                     }
-                    if strip.hidden { Section { Label("The holder seems to cover part of a picture. Move the film a little and choose Preview again.", systemImage: "exclamationmark.triangle") } }
+                    if strip.hidden { Section { Label("The holder seems to cover part of a picture. Move the film a little, then choose Preview again.", systemImage: "exclamationmark.triangle") } }
                 }
             }
         }.formStyle(.grouped)
@@ -73,7 +73,7 @@ struct PicturePanel: View {
                     Section("Colour") {
                         Control("Warmth", picture, \.temperature)
                         Control("Magenta", picture, \.tint)
-                        Button("Pick Grey") { desk.pointing = .neutral }.help("Click something that was grey or white, and the colours follow")
+                        Button("Pick Grey") { desk.pointing = .neutral }.help("Correct the colours by clicking something that was grey or white")
                     }
                 }
                 Section("Picture") {
@@ -85,12 +85,12 @@ struct PicturePanel: View {
                         Toggle("Crop", systemImage: "crop", isOn: $desk.cropping).toggleStyle(.button)
                     }.labelStyle(.iconOnly)
                     if scan.clean != nil {
-                        Toggle("Without dust", isOn: Binding { picture.dustOut } set: { on in desk.change("Without Dust") { $0.dustOut = on } })
+                        Toggle("Remove dust", isOn: Binding { picture.dustOut } set: { on in desk.change("Remove Dust") { $0.dustOut = on } })
                     } else if let left = scan.dustLeft { Text(left.text).font(.callout).foregroundStyle(.secondary) }
                 }
                 Section {
-                    Button("Use for All Pictures") { desk.useForAll() }.disabled(desk.shown.count < 2)
-                    Button("Start Over") { desk.startOver() }.disabled(picture.look == Picture(frame: scan.frame).look && picture.crop == nil)
+                    Button("Apply to All Pictures") { desk.useForAll() }.help("Copies light and colour to all scanned pictures. Rotation and crop stay as they are.").disabled(desk.shown.count < 2)
+                    Button("Reset Picture") { desk.startOver() }.disabled(picture.look == Picture(frame: scan.frame).look && picture.crop == nil)
                 }
             }
         }.formStyle(.grouped)
@@ -113,7 +113,7 @@ private struct Control: View {
                 Spacer()
                 Text(shown).monospacedDigit().foregroundStyle(.secondary)
             }
-            .contentShape(.rect).help("Double-click to set back")
+            .contentShape(.rect).help("Double-click to reset")
             .onTapGesture(count: 2) { bench.change(picture.id, String(localized: name)) { $0.look[keyPath: key] = 0 } }
             Slider(value: Binding { value } set: { new in
                 var p = picture
@@ -142,8 +142,8 @@ extension Desk {
             (new.turns, new.mirrored) = (p.look.turns, p.look.mirrored)
             p.look = new
             return p
-        }, String(localized: "Use for All Pictures"))
+        }, String(localized: "Apply to All Pictures"))
     }
 
-    func startOver() { change("Start Over") { $0.look = Picture(frame: $0.scan?.frame ?? $0.frame).look; $0.crop = nil } }
+    func startOver() { change("Reset Picture") { $0.look = Picture(frame: $0.scan?.frame ?? $0.frame).look; $0.crop = nil } }
 }

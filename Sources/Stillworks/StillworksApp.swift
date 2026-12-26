@@ -119,7 +119,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private static func askInFront(_ count: Int) -> Answer {
         let alert = NSAlert()
         alert.messageText = count == 1 ? String(localized: "1 picture is not exported yet") : String(localized: "\(count) pictures are not exported yet")
-        alert.informativeText = String(localized: "Stillworks keeps scans only until the next roll or until you close it. What is not exported is deleted, or lacks your last changes.")
+        alert.informativeText = String(localized: "Stillworks deletes its scans when you start a new roll or close the app. Pictures and changes that you have not exported will be lost. Exported files stay.")
         alert.addButton(withTitle: String(localized: "Export…"))
         alert.addButton(withTitle: String(localized: "Cancel")).keyEquivalent = "\u{1b}"
         alert.addButton(withTitle: String(localized: "Delete Scans")).hasDestructiveAction = true

@@ -21,7 +21,8 @@
 - Logo: a strip of film lit from behind, one frame glows. Drawn in code (`Scripts/make_icon.swift`).
 
 ## Words
-- Short and plain, English and German. A button says what happens. An error says what is wrong and what to do.
+- Short and plain, English and German. A button says what happens. An error has a title that says what is wrong and a line that says what to do.
+- One word for one thing: *remove* dust, *drag* sides, *pick* a place in the picture, *include in* or *leave out of* the next scan, *reset* a picture. Buttons and menus in title case, switches and notes in sentence case. German puts the names of buttons in „quotes“.
 - Nobody is asked for what the app can find out: film openings, format, clear film.
 
 ## Keys and access

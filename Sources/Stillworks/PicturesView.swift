@@ -12,7 +12,7 @@ struct PicturesView: View {
         if desk.shown.isEmpty {
             VStack(spacing: 10) {
                 Text("No scans yet").font(.title2.weight(.semibold))
-                Text("Choose Film, then scan the pictures you want.")
+                Text("Switch to Film and scan the pictures you want.")
             }.foregroundStyle(.white)
         } else {
             VStack(spacing: 0) {
@@ -76,8 +76,8 @@ private struct LargePicture: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay { if desk.zoomed && special == nil { ProgressView().controlSize(.large) } }
         .safeAreaInset(edge: .top, spacing: 0) {
-            if desk.pointing == .neutral { Hint("Click something that was grey or white.") }
-            if desk.cropping { Hint("Pull the sides or push them with the arrow keys, outwards with Shift. Press Return when it fits.") }
+            if desk.pointing == .neutral { Hint("Click something that was grey or white. Press Esc to cancel.") }
+            if desk.cropping { Hint("Drag the sides or use the arrow keys, with Shift to move outwards. Press Return when you are done.") }
         }
         .onChange(of: [desk.zoomed, desk.cropping]) { special = nil }
         .task(id: Wish(picture: picture, full: desk.zoomed, cropping: desk.cropping)) {

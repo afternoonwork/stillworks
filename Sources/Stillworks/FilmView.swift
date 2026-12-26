@@ -60,7 +60,7 @@ struct FilmView: View {
             }
             .padding(20)
             .safeAreaInset(edge: .top, spacing: 0) {
-                if desk.pointing == .clearFilm { Hint("Click a gap between two pictures, where the film is clear.") }
+                if desk.pointing == .clearFilm { Hint("Click a clear gap between two pictures. Press Esc to cancel.") }
             }
             .focusable().focusEffectDisabled().focused($focused).onAppear { focused = true }
             .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow]) { press in
@@ -74,9 +74,19 @@ struct FilmView: View {
             ProgressView().controlSize(.large)
         } else {
             VStack(spacing: 10) {
-                Text("No preview yet").font(.title2.weight(.semibold))
-                Text(bench.device == nil ? "Switch the scanner on. Stillworks finds it by itself." : "Put the film into the holder and choose Preview.")
-            }.foregroundStyle(.white)
+                Text(empty.title).font(.title2.weight(.semibold))
+                Text(empty.advice)
+            }.foregroundStyle(.white).multilineTextAlignment(.center).frame(maxWidth: 480)
+        }
+    }
+
+    /// What to do while there is no film to show.
+    private var empty: Explanation {
+        switch bench.scanner {
+        case .missing: Explanation("No scanner found", "Plug your scanner in and switch it on. Stillworks finds it by itself.")
+        case .connecting(let name): Explanation("No preview yet", "Connecting to \(name)…")
+        case .ready: Explanation("No preview yet", "Put the film into the holder and choose Preview.")
+        case .failed(let error): explanation(error)
         }
     }
 
@@ -137,7 +147,7 @@ private struct FrameView: View {
         .frame(width: rect.width, height: rect.height)
         .position(x: rect.midX, y: rect.midY)
         .contextMenu {
-            Button(picture.wanted ? "Leave Out" : picture.scan == nil ? "Scan This Picture" : "Scan Again") { toggle() }
+            Button(picture.wanted ? "Leave Out of Next Scan" : "Include in Next Scan") { toggle() }
             Button("Remove Frame", role: .destructive) { bench.remove(picture.id, String(localized: "Remove Frame")) }
         }
         .accessibilityElement(children: .ignore)
@@ -145,7 +155,7 @@ private struct FrameView: View {
         .accessibilityValue(picture.wanted ? "will be scanned" : picture.scan != nil ? "scanned" : "left out")
         .accessibilityAddTraits(chosen ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { desk.selected = picture.id }
-        .accessibilityAction(named: "Choose or leave out") { toggle() }
+        .accessibilityAction(named: "Include or leave out") { toggle() }
     }
 
     private var badge: some View {
@@ -157,7 +167,7 @@ private struct FrameView: View {
             .foregroundStyle(.white).background(.black.opacity(0.6), in: .capsule)
         }
         .buttonStyle(.plain)
-        .help(picture.wanted ? "Will be scanned. Click to leave it out." : picture.scan != nil ? "Scanned. Click to scan it again." : "Left out. Click to scan it.")
+        .help(picture.wanted ? "Will be scanned. Click to leave it out." : picture.scan != nil ? "Scanned. Click to include it in the next scan." : "Left out. Click to include it in the next scan.")
     }
 
     private func toggle() { bench.change(picture.id, String(localized: "Choose Pictures")) { $0.wanted.toggle() } }

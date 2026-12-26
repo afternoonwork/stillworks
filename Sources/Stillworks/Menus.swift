@@ -41,8 +41,8 @@ struct Menus: Commands {
                 Button("Crop") { desk.cropping.toggle() }.keyboardShortcut("k")
                 Button("Pick Grey") { desk.pointing = .neutral }.keyboardShortcut("g")
                 Divider()
-                Button("Use for All Pictures") { desk.useForAll() }
-                Button("Start Over") { desk.startOver() }
+                Button("Apply to All Pictures") { desk.useForAll() }
+                Button("Reset Picture") { desk.startOver() }
             }.disabled(!hasPicture)
         }
     }

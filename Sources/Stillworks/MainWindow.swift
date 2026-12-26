@@ -25,7 +25,7 @@ struct MainWindow: View {
             .toolbar {
                 ToolbarItem(placement: .navigation) {
                     Button("New Roll") { desk.newRoll() }
-                        .help("Take the next film. Scans of this one are deleted.")
+                        .help("Start with the next film. The scans of this one are deleted.")
                         .disabled(bench.activity != nil || bench.roll?.strips.isEmpty == true)
                 }
                 ToolbarItem(placement: .principal) {
@@ -40,9 +40,9 @@ struct MainWindow: View {
         .onChange(of: undo, initial: true) { bench.undo = undo }
         .onChange(of: bench.folder) { undo?.removeAllActions() }
         .sheet(isPresented: $desk.exporting) { ExportSheet() }
-        .alert("That did not work", isPresented: Binding { bench.problem != nil } set: { if !$0 { bench.problem = nil } }, presenting: bench.problem.map(explanation)) { _ in
+        .alert(bench.problem.map { explanation($0).title } ?? "", isPresented: Binding { bench.problem != nil } set: { if !$0 { bench.problem = nil } }, presenting: bench.problem.map(explanation)) { _ in
             Button("OK") {}
-        } message: { Text($0) }
+        } message: { Text($0.advice) }
     }
 }
 
@@ -55,11 +55,11 @@ private struct MainButtons: View {
         if desk.mode == .film {
             let count = bench.toScan.count
             Button("Preview") { Task { await bench.preview() } }
-                .help("Scan the whole film area quickly and find the pictures")
+                .help("Scan all the film quickly and find the pictures")
                 .disabled(bench.activity != nil || bench.device == nil)
-            Button(count == 0 ? "Scan Pictures" : count == 1 ? "Scan 1 picture" : "Scan \(count) pictures") { Task { await desk.scan() } }
+            Button(count == 0 ? "Scan Pictures" : count == 1 ? "Scan 1 Picture" : "Scan \(count) Pictures") { Task { await desk.scan() } }
                 .buttonStyle(.borderedProminent).tint(.button)
-                .help("Scan the ticked pictures in full resolution")
+                .help("Scan the ticked pictures at the chosen resolution")
                 .disabled(bench.activity != nil || bench.device == nil || count == 0)
         } else {
             Button("Export…") { desk.exporting = true }
@@ -75,15 +75,15 @@ struct ScannerStatus: View {
     var body: some View {
         switch bench.scanner {
         case .missing:
-            status("No scanner", "Switch it on and plug it in.", "scanner")
+            status("No scanner", "Plug it in and switch it on.", "scanner")
         case .connecting(let name):
             HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Connecting to \(name)…") }
         case .ready(let device):
             status("\(device.name)", device.level.text, device.level == .limited ? "exclamationmark.triangle" : "checkmark.circle")
         case .failed(let error):
             VStack(alignment: .leading, spacing: 6) {
-                Label("Scanner not ready", systemImage: "exclamationmark.triangle").fontWeight(.medium)
-                Text(explanation(error)).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Label(explanation(error).title, systemImage: "exclamationmark.triangle").fontWeight(.medium).fixedSize(horizontal: false, vertical: true)
+                Text(explanation(error).advice).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 Button("Try Again") { Task { await bench.connect() } }
             }
         }
@@ -140,18 +140,18 @@ private struct ExportSheet: View {
             Text("Export").font(.title2.weight(.semibold))
             Picker("Pictures", selection: $all) {
                 Text("All \(desk.shown.count)").tag(true)
-                Text("Only this one").tag(false)
+                Text("Only the selected one").tag(false)
             }.pickerStyle(.radioGroup)
             VStack(alignment: .leading, spacing: 8) {
                 Text("Finished pictures").font(.headline)
                 Toggle("JPEG, for sharing and printing", isOn: $jpeg)
-                Toggle("TIFF with 16 bits, for editing", isOn: $tiff)
+                Toggle("16-bit TIFF, for editing", isOn: $tiff)
             }
             VStack(alignment: .leading, spacing: 8) {
                 Text("For other film apps").font(.headline)
                 Toggle("Raw scan, with dust and film border", isOn: $raw)
                 Toggle("Infrared scan (experimental)", isOn: Binding { infrared && hasInfrared } set: { infrared = $0 }).disabled(!hasInfrared)
-                Text("The infrared scan shows only the dust. It is slightly larger than the raw scan, so the other app has to line them up.")
+                Text(hasInfrared ? "The infrared scan shows only the dust. It is slightly larger than the raw scan, so the other app must align the two." : "There is no infrared scan here. It is only made if “Remove dust” is on while scanning.")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             LabeledContent("File name") { TextField("File name", text: $desk.name).labelsHidden() }
