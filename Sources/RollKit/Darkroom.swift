@@ -34,9 +34,11 @@ public actor Darkroom {
 
 /// What to write for each picture.
 public struct Export: Codable, Sendable, Equatable {
-    public var jpeg = true, tiff = false, raw = false
+    public var jpeg = true, tiff = false
+    public var raw = false, infrared = false  // as they came from the scanner, for other apps
     public init() {}
-    public var isEmpty: Bool { !jpeg && !tiff && !raw }
+    public var isEmpty: Bool { !keepsPictures && !infrared }
+    var keepsPictures: Bool { jpeg || tiff || raw }  // an infrared scan alone is no picture
 
     /// Writes one picture and returns the new files. A name that is taken gets a number, nothing is replaced.
     func write(_ picture: Picture, named name: String, from folder: RollFolder, to target: URL) throws -> [URL] {
@@ -46,9 +48,10 @@ public struct Export: Codable, Sendable, Equatable {
                 .first { !FileManager.default.fileExists(atPath: $0.path) }!
         }
         var written: [URL] = []
-        if raw {
-            let url = free(" raw", "tif")
-            try FileManager.default.copyItem(at: folder.file(file), to: url)
+        for (addition, original) in [(" raw", raw ? scan.file : nil), (" infrared", infrared ? scan.infrared : nil)] {
+            guard let original else { continue }
+            let url = free(addition, "tif")
+            try FileManager.default.copyItem(at: folder.file(original), to: url)
             written.append(url)
         }
         guard jpeg || tiff else { return written }

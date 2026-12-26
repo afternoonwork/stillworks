@@ -24,6 +24,8 @@ public struct Picture: Codable, Sendable, Equatable, Identifiable {
     public var look = Look()
     public var crop: Crop?  // set by hand
     public var dustOut = true
+    var exported: Finish?  // as it was when it was last exported
+    struct Finish: Codable, Sendable, Equatable { var file: String, look: Look, crop: Crop?, dustOut: Bool }
     /// 35mm film runs across the camera, so its pictures lie on their side on the glass and start turned.
     public init(frame: Frame) {
         self.frame = frame
@@ -32,6 +34,10 @@ public struct Picture: Codable, Sendable, Equatable, Identifiable {
 
     /// The file to develop from.
     public var file: String? { dustOut ? scan?.clean ?? scan?.file : scan?.file }
+
+    var finish: Finish? { scan.map { Finish(file: $0.file, look: look, crop: crop, dustOut: dustOut) } }
+    /// Scanned, and not exported as it looks now.
+    public var isUnsaved: Bool { finish != exported && scan != nil }
 }
 
 /// The film that was in the holder at one time.
@@ -100,6 +106,11 @@ public struct RollFolder: Sendable, Equatable, Hashable {
         try manager.createDirectory(at: folder.url.appendingPathComponent("Raw"), withIntermediateDirectories: true)
         try folder.save(roll)
         return folder
+    }
+
+    /// The rolls in the working folder. There is one, or two if Stillworks was cut off while it changed from one to the next.
+    static func all(in place: URL) -> [RollFolder] {
+        ((try? FileManager.default.contentsOfDirectory(at: place, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)) ?? []).map(RollFolder.init)
     }
 
     public func load() throws -> RollDocument {

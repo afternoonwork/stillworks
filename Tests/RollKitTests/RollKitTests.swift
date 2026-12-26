@@ -92,11 +92,64 @@ enum Sample {
         let target = home.appendingPathComponent("Out")
         try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
         var kinds = Export()
-        (kinds.tiff, kinds.raw) = (true, true)
+        (kinds.tiff, kinds.raw, kinds.infrared) = (true, true, true)
         let ids = again.roll!.pictures.map(\.id)
-        #expect(await again.export(ids, as: kinds, to: target).count == 9)
+        #expect(await again.export(ids, as: kinds, to: target).count == 12)
         #expect(await again.export([ids[0]], as: Export(), to: target).map(\.lastPathComponent) == ["Lake 01 (2).jpg"])
-        #expect(try Data(contentsOf: target.appendingPathComponent("Lake 02 raw.tif")) == Data(contentsOf: folder.file("02-clean.tif")))
+        #expect(try Data(contentsOf: target.appendingPathComponent("Lake 02 raw.tif")) == Data(contentsOf: folder.file("02.tif")))
+        #expect(try Data(contentsOf: target.appendingPathComponent("Lake 02 infrared.tif")) == Data(contentsOf: folder.file("02-infrared.tif")))
+        #expect(await again.export([ids[0]], as: Export(), to: target, named: "../a:b").map(\.lastPathComponent) == ["-a-b 01.jpg"])
+    }
+
+    @Test func theWorkingFolderHoldsOneRoll() async throws {
+        let place = home.appendingPathComponent("Work"), target = home.appendingPathComponent("Out"), other = home.appendingPathComponent("Mine.txt")
+        try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
+        try Data("mine".utf8).write(to: other)
+        func rolls() throws -> [String] { try FileManager.default.contentsOfDirectory(atPath: place.path) }
+        let w = Workbench(device: Sample.scanner())
+        try w.begin(in: place)
+        w.set(\.dpi, 600)
+        await w.preview()
+        await w.setKind(.slide)
+        #expect(w.roll?.kind == .slide && w.roll?.strips.count == 1 && w.problem == nil)
+        await w.setKind(.colour)
+        #expect(w.toScan.count == 4 && w.unsaved.isEmpty)
+        for p in w.toScan.dropFirst(2) { w.change(p.id, "Leave out") { $0.wanted = false } }
+        await w.scanPictures()
+        #expect(w.unsaved.count == 2 && !w.canChangeKind)
+        await w.setKind(.slide)
+        #expect(w.roll?.kind == .colour)
+
+        // after a crash the scans are there again
+        let after = Workbench()
+        try after.begin(in: place)
+        #expect(after.roll == w.roll && after.unsaved.count == 2)
+
+        // exported is what was exported, not what was changed since
+        var infrared = Export()
+        (infrared.jpeg, infrared.infrared) = (false, true)
+        let ids = w.unsaved.map(\.id), undo = UndoManager()
+        w.undo = undo
+        #expect(await w.export(ids, as: infrared, to: target).count == 2 && w.unsaved.count == 2)
+        #expect(await w.export(ids, as: Export(), to: target).count == 2 && w.unsaved.isEmpty)
+        w.change(ids[0], "Light") { $0.look.exposure = 0.5 }
+        #expect(w.unsaved.map(\.id) == [ids[0]])
+        w.change(ids[0], "Light") { $0.look.exposure = 0 }
+        #expect(w.unsaved.isEmpty)
+
+        // the next roll: nothing is left but its settings, and nothing outside is touched
+        let old = try #require(w.folder)
+        try w.newRoll(in: place)
+        #expect(try rolls() == [w.folder!.name] && w.folder != old && w.roll?.dpi == 600 && w.roll?.strips.isEmpty == true && w.images.isEmpty)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: w.folder!.url.appendingPathComponent("Raw").path).isEmpty)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: target.path).count == 4 && String(contentsOf: other, encoding: .utf8) == "mine")
+
+        // a roll that cannot be read is not simply deleted
+        try Data("{".utf8).write(to: w.folder!.url.appendingPathComponent("roll.json"))
+        var discarded: [URL] = []
+        let last = Workbench()
+        try last.begin(in: place) { discarded.append($0); try FileManager.default.removeItem(at: $0) }
+        #expect(discarded.map(\.lastPathComponent) == [w.folder!.name] && last.problem != nil && last.roll != nil)
     }
 
     @Test func stoppingKeepsWhatIsThere() async throws {

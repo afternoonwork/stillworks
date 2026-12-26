@@ -16,7 +16,10 @@ import SwiftUI
                 .task { delegate.desk = desk; await desk.start() }
         }
         .defaultSize(width: 1280, height: 800)
-        .commands { Menus(desk: desk) }
+        .commands {
+            Menus(desk: desk)
+            InspectorCommands()
+        }
     }
 }
 
@@ -27,13 +30,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// A running scan is stopped properly first, because a scanner that is cut off may have to be switched off and on.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard let bench = desk?.bench else { return .terminateNow }
-        bench.saveNow()
-        guard bench.activity != nil else { return .terminateNow }
-        bench.stop()
+        guard let desk else { return .terminateNow }
+        guard desk.bench.activity != nil else { return desk.leave() ? .terminateNow : .terminateCancel }
+        desk.bench.stop()
         Task {
-            while bench.activity != nil { try? await Task.sleep(for: .seconds(0.1)) }
-            sender.reply(toApplicationShouldTerminate: true)
+            while desk.bench.activity != nil { try? await Task.sleep(for: .seconds(0.1)) }
+            sender.reply(toApplicationShouldTerminate: desk.leave())
         }
         return .terminateLater
     }
@@ -52,16 +54,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var cropping = false { didSet { if cropping { zoomed = false } } }
     var zoomed = false
     var asNegative = false
-    var newRoll = false
     var exporting = false
-    private(set) var recent: [RollFolder] = []
+    var name = Desk.today  // of the exported files
+    @ObservationIgnored var openWindow: (() -> Void)?
 
-    private let remembers: Bool
+    /// Scans are kept here only until the next roll begins or Stillworks is closed.
+    /// shortcut: two copies of Stillworks at once would delete each other's scans, macOS opens only one; lock the folder if that ever changes.
+    private let place: URL
 
-    init(bench: Workbench, remembers: Bool = true) {
-        (self.bench, self.remembers) = (bench, remembers)
-        if remembers { recent = (UserDefaults.standard.stringArray(forKey: "recent") ?? []).map { RollFolder(URL(fileURLWithPath: $0)) } }
-    }
+    init(bench: Workbench, place: URL = .applicationSupportDirectory.appendingPathComponent("Stillworks/Roll")) { (self.bench, self.place) = (bench, place) }
 
     convenience init() {
         // For work on the app without a scanner: a scan of the whole film area, played back as if it were one.
@@ -70,45 +71,62 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func start() async {
-        recent.removeAll { !FileManager.default.fileExists(atPath: $0.url.path) }
-        if let last = recent.first, bench.roll == nil { open(last) }
-        if bench.device == nil { await bench.watchScanners() }
+        begin()
+        if !(bench.device is RecordedScanner) { await bench.watchScanners() }
     }
 
-    func open(_ folder: RollFolder) {
-        do { try bench.open(folder) } catch { bench.problem = error; return }
-        opened()
+    /// Opens the working folder, once.
+    func begin() {
+        guard bench.roll == nil else { return }
+        do { try bench.begin(in: place) } catch { bench.problem = error }
+        if bench.roll?.pictures.contains(where: { $0.scan != nil }) == true { show(.pictures) }  // left by a crash
     }
 
-    func create(_ url: URL, _ kind: FilmKind) {
-        do { try bench.create(url, kind: kind) } catch { bench.problem = error; return }
-        opened()
+    func newRoll() {
+        guard bench.activity == nil, mayDelete() else { return }
+        do { try bench.newRoll(in: place) } catch { bench.problem = error }
+        (mode, selected, pointing, cropping, zoomed, name) = (.film, nil, nil, false, false, Desk.today)
     }
 
-    private func opened() {
-        guard let folder = bench.folder else { return }
-        recent = [folder] + recent.filter { $0 != folder }.prefix(19)
-        remember()
-        (selected, pointing, cropping, zoomed) = (nil, nil, false, false)
-        mode = .film
+    /// Empties the working folder before the app closes. False if the user wants to stay.
+    func leave() -> Bool {
+        guard mayDelete() else {
+            openWindow?()  // closing the window is what may have ended the app
+            return false
+        }
+        try? bench.newRoll(in: place)
+        return true
     }
 
-    /// Takes a roll off the list. Its folder stays where it is.
-    func forget(_ folder: RollFolder) {
-        guard bench.activity == nil else { return }
-        if bench.folder == folder { bench.close() }
-        recent.removeAll { $0 == folder }
-        remember()
+    // MARK: Pictures that nobody has exported
+
+    enum Answer { case export, cancel, delete }
+    @ObservationIgnored var ask: @MainActor (Int) -> Answer = Desk.askInFront
+
+    private func mayDelete() -> Bool {
+        let left = bench.unsaved
+        guard !left.isEmpty else { return true }
+        switch ask(left.count) {
+        case .delete: return true
+        case .cancel: return false
+        case .export:
+            show(.pictures)
+            exporting = true
+            return false
+        }
     }
 
-    private func remember() { if remembers { UserDefaults.standard.set(recent.map(\.url.path), forKey: "recent") } }
-
-    func openWithPanel() {
-        let panel = NSOpenPanel()
-        (panel.canChooseDirectories, panel.canChooseFiles) = (true, false)
-        panel.message = String(localized: "Choose the folder of a roll.")
-        if panel.runModal() == .OK, let url = panel.url { open(RollFolder(url)) }
+    private static func askInFront(_ count: Int) -> Answer {
+        let alert = NSAlert()
+        alert.messageText = count == 1 ? String(localized: "1 picture is not exported yet") : String(localized: "\(count) pictures are not exported yet")
+        alert.informativeText = String(localized: "Stillworks keeps scans only until the next roll or until you close it. What is not exported is deleted, or lacks your last changes.")
+        alert.addButton(withTitle: String(localized: "Export…"))
+        alert.addButton(withTitle: String(localized: "Cancel")).keyEquivalent = "\u{1b}"
+        alert.addButton(withTitle: String(localized: "Delete Scans")).hasDestructiveAction = true
+        return switch alert.runModal() { case .alertFirstButtonReturn: .export; case .alertThirdButtonReturn: .delete; default: .cancel }
     }
+
+    private static var today: String { String(localized: "Roll \(Date.now.formatted(.iso8601.year().month().day()))") }
 
     /// The pictures that the arrow keys go through.
     var shown: [Picture] { mode == .film ? bench.currentStrip?.pictures ?? [] : bench.roll?.pictures.filter { $0.scan != nil } ?? [] }

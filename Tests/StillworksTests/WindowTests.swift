@@ -22,7 +22,8 @@ import Testing
             let film = try RawScan.read(URL(fileURLWithPath: path))
             bench = Workbench(device: RecordedScanner(film: film.scan, dpi: film.dpi, seconds: 0.5))
         } else { bench = Workbench(device: RecordedScanner(film: Self.drawn(), dpi: 150)) }
-        desk = Desk(bench: bench, remembers: false)
+        desk = Desk(bench: bench, place: home)
+        desk.ask = { _ in .cancel }
         window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .resizable, .closable, .fullSizeContentView], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentViewController = NSHostingController(rootView: MainWindow().environment(desk).environment(bench).tint(.accent))
@@ -66,13 +67,8 @@ import Testing
 
     @Test func fromAnEmptyWindowToFinishedPictures() async throws {
         defer { window.close() }
-        try await look("1-welcome")
-        desk.newRoll = true
-        try await look("1-new-roll-dialog")
-        desk.newRoll = false
-        try await until { window.attachedSheet == nil }
-        desk.create(home.appendingPathComponent("Garden in May, the second roll"), .colour)
-        try await look("2-new-roll")
+        desk.begin()
+        try await look("1-start")
         desk.bench.set(\.dpi, 600)
         await desk.bench.preview()
         #expect(desk.bench.problem == nil)
@@ -123,18 +119,32 @@ import Testing
         desk.exporting = true
         try await look("11-export")
         desk.exporting = false
+        try await until { window.attachedSheet == nil }
+
+        // nothing is deleted without a word
+        let folder = try #require(desk.bench.folder)
+        desk.newRoll()
+        #expect(!desk.leave() && desk.bench.folder == folder && desk.bench.unsaved.count == pictures.count)
+        desk.ask = { _ in .export }
+        desk.newRoll()
+        #expect(desk.exporting && desk.bench.folder == folder)
+        desk.exporting = false
+        try await until { window.attachedSheet == nil }
+        desk.ask = { _ in .delete }
+        desk.newRoll()
+        #expect(desk.mode == .film && desk.selected == nil && desk.bench.roll?.strips.isEmpty == true && desk.bench.problem == nil)
+        #expect(!FileManager.default.fileExists(atPath: folder.url.path))
+        #expect(desk.leave())
     }
 
     @Test func arrowsAndErrors() async throws {
         defer { window.close() }
         desk.step(1)
         #expect(desk.selected == nil)
-        desk.create(home.appendingPathComponent("Arrows"), .slide)
-        desk.create(home.appendingPathComponent("Arrows"), .colour)
-        #expect(desk.bench.problem != nil && desk.bench.roll?.kind == .slide)
+        desk.begin()
+        desk.bench.problem = CocoaError(.fileWriteOutOfSpace)
         try await look("12-error")
         desk.bench.problem = nil
-        desk.create(home.appendingPathComponent("Arrows 2"), .colour)
         await desk.bench.preview()
         let all = desk.shown.map(\.id)
         desk.step(1)

@@ -74,8 +74,7 @@ func explanation(_ error: any Error) -> String {
         case .tooLittleDust, .noMatch, .resolution: String(localized: "Dust cannot be taken out of this scan.")
         }
     case let e as ScanError: scanExplanation(e)
-    case CocoaError.fileWriteFileExists: String(localized: "This folder already holds something. Choose a new name for the roll.")
-    case CocoaError.fileReadNoSuchFile: String(localized: "This folder is not a roll of Stillworks, or it was moved.")
+    case CocoaError.fileReadCorruptFile: String(localized: "The last roll could not be opened. Its scans are in the Trash.")
     case CocoaError.fileWriteOutOfSpace: String(localized: "The disk is full. Make room, then try again.")
     default: error.localizedDescription
     }

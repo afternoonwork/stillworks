@@ -100,6 +100,34 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
         try open(RollFolder.create(url, RollDocument(kind: kind, dpi: dpi)))
     }
 
+    /// Opens the scans that a crash left in the working folder, or an empty roll. Everything in this folder belongs to Stillworks.
+    /// discard: what to do with a roll that cannot be read, because it may still hold somebody's scans.
+    public func begin(in place: URL, discard: (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }) throws {
+        let there = RollFolder.all(in: place).map { (folder: $0, roll: try? $0.load()) }
+        if let left = there.first(where: { $0.roll?.pictures.contains { $0.scan != nil } == true }) { return try open(left.folder) }
+        let unreadable = there.filter { $0.roll == nil }
+        try unreadable.forEach { try discard($0.folder.url) }
+        try newRoll(in: place, like: there.lazy.compactMap(\.roll).first)
+        if !unreadable.isEmpty { problem = CocoaError(.fileReadCorruptFile) }
+    }
+
+    /// Deletes all scans in the working folder and opens an empty roll with the same settings.
+    public func newRoll(in place: URL, like last: RollDocument? = nil) throws {
+        guard activity == nil else { throw ScanError.otherScanRunning }
+        let old = RollFolder.all(in: place), last = last ?? roll
+        // a new folder each time, because small copies of the scans are remembered by the place of their files
+        let new = try RollFolder.create(place.appendingPathComponent(UUID().uuidString),
+                                        RollDocument(kind: last?.kind ?? .colour, dpi: last?.dpi ?? 2400, dust: last?.dust ?? true))
+        var place = place, noBackup = URLResourceValues()
+        noBackup.isExcludedFromBackup = true
+        try? place.setResourceValues(noBackup)
+        try open(new)
+        try old.forEach { try FileManager.default.removeItem(at: $0.url) }
+    }
+
+    /// Scanned pictures that would be lost with the roll.
+    public var unsaved: [Picture] { roll?.pictures.filter(\.isUnsaved) ?? [] }
+
     public func open(_ new: RollFolder) throws {
         guard activity == nil else { throw ScanError.otherScanRunning }
         let document = try new.load()
@@ -136,6 +164,16 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
     public func set<V>(_ key: WritableKeyPath<RollDocument, V>, _ value: V) {
         roll?[keyPath: key] = value
         saveSoon()
+    }
+
+    /// The kind of film decides how a scan is read, so it can change only while nothing is scanned.
+    public var canChangeKind: Bool { activity == nil && roll?.pictures.allSatisfy { $0.scan == nil } == true }
+
+    public func setKind(_ kind: FilmKind) async {
+        guard canChangeKind, roll?.kind != kind else { return }
+        set(\.kind, kind)
+        guard let s = currentStrip else { return }
+        await busy(.preview) { try await showNewStrip(s.preview, dpi: s.dpi, known: nil) }
     }
 
     // MARK: Film view
@@ -234,24 +272,29 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
     /// Scans the whole film area quickly and finds the pictures.
     public func preview() async {
         await busy(.preview) {
-            guard let folder, let kind = roll?.kind else { return }
+            guard let folder else { return }
             guard let source = filmSource else { throw ScanError.notFound }
             let name = folder.freeName("preview-") + ".tif", dpi = source.resolution(atLeast: 300)
             _ = try await scan(source, dpi, nil, to: folder.file(name))
             activity?.progress = nil
-            let known = roll?.strips.last?.base  // the same film, perhaps with more of it in view
-            let (found, image, base) = try await offMain {
-                let raw = try RawScan.read(folder.file(name)).scan, found = FilmPreview(raw, dpi: Double(dpi), kind: kind)
-                return (found, try raw.onLightTable().image(), Self.base(found, kind, known: known))
-            }
-            let new = Strip(preview: name, dpi: Double(dpi), empty: found.empty, base: base)
-            // a strip that was only looked at gives way to the new one, its preview stays in the folder
-            roll?.strips.removeAll { $0.pictures.allSatisfy { $0.scan == nil } }
-            roll?.strips.append(new)
-            strip = new.id
-            (previewScan, previewImage) = (found, image)
-            findFrames(roll?.format)
+            try await showNewStrip(name, dpi: Double(dpi), known: roll?.strips.last?.base)  // the same film, perhaps with more of it in view
         }
+    }
+
+    /// Reads a preview as a new strip and finds its pictures.
+    private func showNewStrip(_ name: String, dpi: Double, known: [Float]?) async throws {
+        guard let folder, let kind = roll?.kind else { return }
+        let (found, image, base) = try await offMain {
+            let raw = try RawScan.read(folder.file(name)).scan, found = FilmPreview(raw, dpi: dpi, kind: kind)
+            return (found, try raw.onLightTable().image(), Self.base(found, kind, known: known))
+        }
+        let new = Strip(preview: name, dpi: dpi, empty: found.empty, base: base)
+        // a strip that was only looked at gives way to the new one, its preview stays in the folder
+        roll?.strips.removeAll { $0.pictures.allSatisfy { $0.scan == nil } }
+        roll?.strips.append(new)
+        strip = new.id
+        (previewScan, previewImage) = (found, image)
+        findFrames(roll?.format)
     }
 
     /// Light through clear film, or nil if none shows. With one picture in view it is the thinnest film seen so far.
@@ -311,7 +354,7 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
 
     // MARK: Changing pictures
 
-    /// Puts these pictures in place of the ones with the same id. Can be undone. Scans made since stay.
+    /// Puts these pictures in place of the ones with the same id. Can be undone. Scans and exports made since stay.
     /// before: how they were at the start of a longer change, such as pulling a slider.
     public func change(_ new: [Picture], _ name: String, from before: [Picture]? = nil) {
         guard let roll else { return }
@@ -326,7 +369,7 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
     public func show(_ picture: Picture) {
         guard let now = roll?[picture.id] else { return }
         var picture = picture
-        picture.scan = now.scan
+        (picture.scan, picture.exported) = (now.scan, now.exported)
         guard picture != now else { return }
         roll?[picture.id] = picture
         draw(picture.id)
@@ -398,19 +441,23 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
 
     // MARK: Export
 
-    /// Writes these pictures to a folder and returns the new files.
+    /// Writes these pictures to a folder and returns the new files. They are called by this name and a number.
     @discardableResult
-    public func export(_ ids: [Picture.ID], as kinds: Export, to target: URL) async -> [URL] {
+    public func export(_ ids: [Picture.ID], as kinds: Export, to target: URL, named name: String? = nil) async -> [URL] {
         var written: [URL] = []
         await busy(.export) {
             guard let folder, let all = roll?.pictures else { return }
             let numbered = all.enumerated().filter { ids.contains($1.id) && $1.scan != nil }
+            let title = String((name ?? folder.name).replacing(/[\/:]/, with: "-").trimmingPrefix { $0 == "." })
             var failed: (any Error)?
             for (n, (number, picture)) in numbered.enumerated() {
                 if stopped { throw ScanError.cancelled }
                 activity = Activity(step: .export, number: n + 1, count: numbered.count, progress: Double(n) / Double(numbered.count))
-                let name = folder.name + String(format: " %02d", number + 1)
-                do { written += try await offMain { try kinds.write(picture, named: name, from: folder, to: target) } } catch { failed = error }  // the others are still written
+                let name = title + String(format: " %02d", number + 1)
+                do {
+                    written += try await offMain { try kinds.write(picture, named: name, from: folder, to: target) }
+                    if kinds.keepsPictures { roll?[picture.id]?.exported = picture.finish }
+                } catch { failed = error }  // the others are still written
             }
             if let failed { throw failed }
         }

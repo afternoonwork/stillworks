@@ -10,9 +10,12 @@ struct FilmPanel: View {
     var body: some View {
         @Bindable var desk = desk
         Form {
+            Section("Scanner") { ScannerStatus() }
             if let roll = bench.roll {
                 Section("Film") {
-                    LabeledContent("Kind") { Text(roll.kind.name) }
+                    Picker("Kind", selection: Binding { roll.kind } set: { kind in Task { await bench.setKind(kind) } }) {
+                        ForEach(FilmKind.allCases, id: \.self) { Text($0.name).tag($0) }
+                    }.disabled(!bench.canChangeKind).help("Can be changed until the first picture is scanned")
                     Picker("Format", selection: Binding { roll.format } set: { bench.findFrames($0) }) {
                         if let found = bench.currentStrip?.format, roll.format == nil { Text("Auto: \(found.name)").tag(FilmFormat?.none) } else { Text("Find out").tag(FilmFormat?.none) }
                         Divider()
@@ -31,7 +34,7 @@ struct FilmPanel: View {
                     }
                     Toggle("Take out dust", isOn: Binding { roll.dust && roll.kind != .blackWhite && bench.findsDust } set: { bench.set(\.dust, $0) })
                         .disabled(roll.kind == .blackWhite || !bench.findsDust)
-                    if roll.kind == .blackWhite { note("The silver in black and white film stops infrared light, so dust cannot be told from the picture.") }
+                    if roll.kind == .blackWhite { note("The silver in black and white film stops infrared light, so dust cannot be told from the picture. If it was developed in colour chemistry (C-41), choose colour negative.") }
                     else if bench.device != nil && !bench.findsDust { note("This scanner has no infrared light to find dust.") }
                 }
                 if let strip = bench.currentStrip {

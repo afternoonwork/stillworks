@@ -7,28 +7,27 @@ struct MainWindow: View {
     @Environment(Desk.self) private var desk
     @Environment(Workbench.self) private var bench
     @Environment(\.undoManager) private var undo
+    @Environment(\.openWindow) private var openWindow
     @AppStorage("settingsShown") private var settings = true
 
     var body: some View {
         @Bindable var desk = desk
         @Bindable var bench = bench
-        NavigationSplitView {
-            Sidebar().navigationSplitViewColumnWidth(min: 190, ideal: 220, max: 320)
-        } detail: {
-            Group {
-                if bench.roll == nil { Welcome() } else if desk.mode == .film { FilmView() } else { PicturesView() }
-            }
+        Group { if desk.mode == .film { FilmView() } else { PicturesView() } }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.surround)
             .safeAreaInset(edge: .bottom, spacing: 0) { if let a = bench.activity { ActivityBar(activity: a) } }
-            .inspector(isPresented: Binding { settings && bench.roll != nil } set: { settings = $0 }) {
+            .inspector(isPresented: $settings) {
                 Group { if desk.mode == .film { FilmPanel() } else { PicturePanel() } }
                     .inspectorColumnWidth(min: 260, ideal: 270, max: 340)
             }
-        }
-        .navigationTitle(bench.folder?.name ?? "Stillworks")
-        .toolbar {
-            if bench.roll != nil {
+            .navigationTitle("Stillworks")
+            .toolbar {
+                ToolbarItem(placement: .navigation) {
+                    Button("New Roll") { desk.newRoll() }
+                        .help("Take the next film. Scans of this one are deleted.")
+                        .disabled(bench.activity != nil || bench.roll?.strips.isEmpty == true)
+                }
                 ToolbarItem(placement: .principal) {
                     Picker("View", selection: Binding { desk.mode } set: { desk.show($0) }) {
                         Text("Film").tag(Desk.Mode.film)
@@ -37,10 +36,9 @@ struct MainWindow: View {
                 }
                 ToolbarItemGroup(placement: .primaryAction) { MainButtons() }
             }
-        }
+        .onAppear { desk.openWindow = { openWindow(id: "main") } }
         .onChange(of: undo, initial: true) { bench.undo = undo }
         .onChange(of: bench.folder) { undo?.removeAllActions() }
-        .sheet(isPresented: $desk.newRoll) { NewRoll() }
         .sheet(isPresented: $desk.exporting) { ExportSheet() }
         .alert("That did not work", isPresented: Binding { bench.problem != nil } set: { if !$0 { bench.problem = nil } }, presenting: bench.problem.map(explanation)) { _ in
             Button("OK") {}
@@ -67,33 +65,6 @@ private struct MainButtons: View {
             Button("Export…") { desk.exporting = true }
                 .buttonStyle(.borderedProminent).tint(.button)
                 .disabled(bench.activity != nil || desk.shown.isEmpty)
-        }
-    }
-}
-
-private struct Sidebar: View {
-    @Environment(Desk.self) private var desk
-    @Environment(Workbench.self) private var bench
-
-    var body: some View {
-        List(selection: Binding { bench.folder } set: { if let f = $0, f != bench.folder { desk.open(f) } }) {
-            Section("Rolls") {
-                ForEach(desk.recent, id: \.self) { folder in
-                    Label(folder.name, systemImage: "film").tag(folder)
-                        .contextMenu {
-                            Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([folder.url]) }
-                            Button("Take Off the List") { desk.forget(folder) }
-                        }
-                }
-            }
-        }
-        .overlay { if desk.recent.isEmpty { Text("No rolls yet").foregroundStyle(.secondary) } }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(alignment: .leading, spacing: 10) {
-                Button { desk.newRoll = true } label: { Label("New Roll…", systemImage: "plus") }.buttonStyle(.borderless)
-                Divider()
-                ScannerStatus()
-            }.padding(12)
         }
     }
 }
@@ -145,59 +116,6 @@ private struct ActivityBar: View {
     }
 }
 
-private struct Welcome: View {
-    @Environment(Desk.self) private var desk
-
-    var body: some View {
-        VStack(spacing: 14) {
-            Text("Scan a roll of film").font(.largeTitle.weight(.semibold))
-            Text("Put the film into the holder, then make a new roll.").font(.title3)
-            HStack {
-                Button("New Roll…") { desk.newRoll = true }.buttonStyle(.borderedProminent).tint(.button).keyboardShortcut(.defaultAction)
-                Button("Open…") { desk.openWithPanel() }
-            }.controlSize(.large).padding(.top, 6)
-        }
-        .padding(40)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(.background)
-    }
-}
-
-private struct NewRoll: View {
-    @Environment(Desk.self) private var desk
-    @Environment(\.dismiss) private var dismiss
-    @State private var kind = FilmKind.colour
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            Text("New roll").font(.title2.weight(.semibold))
-            Picker("Film", selection: $kind) {
-                ForEach(FilmKind.allCases, id: \.self) { Text($0.name).tag($0) }
-            }.pickerStyle(.radioGroup)
-            Text("Black and white film developed in colour chemistry (C-41) can be scanned as a colour negative, then dust can be taken out too.")
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                .opacity(kind == .blackWhite ? 1 : 0)
-            HStack {
-                Spacer()
-                Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Choose Name and Place…", action: choose).keyboardShortcut(.defaultAction)
-            }
-        }
-        .padding(20).frame(width: 420)
-    }
-
-    private func choose() {
-        let panel = NSSavePanel()
-        panel.nameFieldLabel = String(localized: "Name of the roll:")
-        panel.nameFieldStringValue = String(localized: "Roll \(Date.now.formatted(.iso8601.year().month().day()))")
-        panel.message = String(localized: "Stillworks makes a folder with this name for the scans.")
-        panel.prompt = String(localized: "Make Roll")
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        dismiss()
-        desk.create(url, kind)
-    }
-}
-
 private struct ExportSheet: View {
     @Environment(Desk.self) private var desk
     @Environment(Workbench.self) private var bench
@@ -205,9 +123,19 @@ private struct ExportSheet: View {
     @AppStorage("exportJPEG") private var jpeg = true
     @AppStorage("exportTIFF") private var tiff = false
     @AppStorage("exportRaw") private var raw = false
+    @AppStorage("exportInfrared") private var infrared = false
     @State private var all = true
 
+    private var chosen: [Picture] { all ? desk.shown : desk.shown.filter { $0.id == desk.selected } }
+    private var kinds: Export {
+        var kinds = Export()
+        (kinds.jpeg, kinds.tiff, kinds.raw, kinds.infrared) = (jpeg, tiff, raw, infrared && hasInfrared)
+        return kinds
+    }
+    private var hasInfrared: Bool { chosen.contains { $0.scan?.infrared != nil } }
+
     var body: some View {
+        @Bindable var desk = desk
         VStack(alignment: .leading, spacing: 16) {
             Text("Export").font(.title2.weight(.semibold))
             Picker("Pictures", selection: $all) {
@@ -215,14 +143,22 @@ private struct ExportSheet: View {
                 Text("Only this one").tag(false)
             }.pickerStyle(.radioGroup)
             VStack(alignment: .leading, spacing: 8) {
+                Text("Finished pictures").font(.headline)
                 Toggle("JPEG, for sharing and printing", isOn: $jpeg)
                 Toggle("TIFF with 16 bits, for editing", isOn: $tiff)
-                Toggle("Raw scan as TIFF, for other film apps", isOn: $raw)
             }
+            VStack(alignment: .leading, spacing: 8) {
+                Text("For other film apps").font(.headline)
+                Toggle("Raw scan, with dust and film border", isOn: $raw)
+                Toggle("Infrared scan (experimental)", isOn: Binding { infrared && hasInfrared } set: { infrared = $0 }).disabled(!hasInfrared)
+                Text("The infrared scan shows only the dust. It is slightly larger than the raw scan, so the other app has to line them up.")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            LabeledContent("File name") { TextField("File name", text: $desk.name).labelsHidden() }
             HStack {
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Choose Folder…", action: choose).keyboardShortcut(.defaultAction).disabled(!jpeg && !tiff && !raw)
+                Button("Choose Folder…", action: choose).keyboardShortcut(.defaultAction).disabled(kinds.isEmpty || desk.name.trimmingCharacters(in: .whitespaces).isEmpty)
             }
         }
         .padding(20).frame(width: 400)
@@ -233,12 +169,10 @@ private struct ExportSheet: View {
         (panel.canChooseDirectories, panel.canChooseFiles, panel.canCreateDirectories) = (true, false, true)
         panel.prompt = String(localized: "Export")
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        var kinds = Export()
-        (kinds.jpeg, kinds.tiff, kinds.raw) = (jpeg, tiff, raw)
-        let ids = all ? desk.shown.map(\.id) : [desk.selected].compactMap { $0 }
+        let ids = chosen.map(\.id), kinds = kinds
         dismiss()
         Task {
-            let files = await bench.export(ids, as: kinds, to: url)
+            let files = await bench.export(ids, as: kinds, to: url, named: desk.name)
             if !files.isEmpty { NSWorkspace.shared.activateFileViewerSelecting(files) }
         }
     }

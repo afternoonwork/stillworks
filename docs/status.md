@@ -11,7 +11,7 @@
   - Dust: all 12 colour negatives lined up without knowing the stretch, 1 to 4 s each. Night slides mostly cannot be lined up, as in ArgyScan, and stay as they are.
   - Drawn film for what we have no scans of: previews of 100 to 200 dpi, film without a holder, holders with bars, mounted slides, half frames, 6x4.5 to 6x12.
 
-- Step 4, the app: rolls, preview, frames, scanning, settings, dust, crop, export, undo, menus, light and dark, English and German.
+- Step 4, the app: one roll at a time without any questions at the start, preview, frames, scanning, settings, dust, crop, export, undo, menus, light and dark, English and German.
   - A test opens the real window and goes from an empty start to exported files, with a drawn film or a recorded scan. `STILLWORKS_SHOTS=<folder>` keeps its pictures.
   - `Scripts/check_languages.sh` finds texts that are missing in a language or no longer used.
   - `Scripts/build_app.sh` makes one app for both processors. Started on Intel in English, German, French and Japanese.

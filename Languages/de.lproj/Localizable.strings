@@ -13,29 +13,21 @@
 "Stop" = "Stopp";
 
 /* Rolls */
-"Rolls" = "Filme";
-"No rolls yet" = "Noch keine Filme";
-"New Roll…" = "Neuer Film …";
-"Open…" = "Öffnen …";
-"Open Roll…" = "Film öffnen …";
-"Show in Finder" = "Im Finder zeigen";
-"Take Off the List" = "Aus der Liste nehmen";
-"Scan a roll of film" = "Einen Film scannen";
-"Put the film into the holder, then make a new roll." = "Lege den Film in den Halter und beginne dann einen neuen Film.";
-"New roll" = "Neuer Film";
+"New Roll" = "Neuer Film";
+"Take the next film. Scans of this one are deleted." = "Den nächsten Film nehmen. Die Scans von diesem werden gelöscht.";
+"1 picture is not exported yet" = "1 Bild ist noch nicht exportiert";
+"%lld pictures are not exported yet" = "%lld Bilder sind noch nicht exportiert";
+"Stillworks keeps scans only until the next roll or until you close it. What is not exported is deleted, or lacks your last changes." = "Stillworks behält Scans nur bis zum nächsten Film oder bis du es schließt. Was nicht exportiert ist, wird gelöscht, oder es fehlen deine letzten Änderungen.";
+"Delete Scans" = "Scans löschen";
+"Can be changed until the first picture is scanned" = "Lässt sich ändern, bis das erste Bild gescannt ist";
 "Colour negative" = "Farbnegativ";
 "Black and white negative" = "Schwarzweißnegativ";
 "Slide" = "Dia";
-"Black and white film developed in colour chemistry (C-41) can be scanned as a colour negative, then dust can be taken out too." = "Schwarzweißfilm, der in Farbchemie (C-41) entwickelt wurde, kann als Farbnegativ gescannt werden. Dann lässt sich auch Staub entfernen.";
 "Cancel" = "Abbrechen";
-"Choose Name and Place…" = "Name und Ort wählen …";
-"Name of the roll:" = "Name des Films:";
 "Roll %@" = "Film %@";
-"Stillworks makes a folder with this name for the scans." = "Stillworks legt für die Scans einen Ordner mit diesem Namen an.";
-"Make Roll" = "Anlegen";
-"Choose the folder of a roll." = "Wähle den Ordner eines Films.";
 
 /* Scanner */
+"Scanner" = "Scanner";
 "No scanner" = "Kein Scanner";
 "Switch it on and plug it in." = "Schalte ihn ein und verbinde ihn.";
 "Connecting to %@…" = "Verbinde mit %@ …";
@@ -87,7 +79,7 @@
 "Resolution" = "Auflösung";
 "%@ dpi" = "%@ dpi";
 "Take out dust" = "Staub entfernen";
-"The silver in black and white film stops infrared light, so dust cannot be told from the picture." = "Das Silber im Schwarzweißfilm hält Infrarotlicht auf. Staub lässt sich darum nicht vom Bild unterscheiden.";
+"The silver in black and white film stops infrared light, so dust cannot be told from the picture. If it was developed in colour chemistry (C-41), choose colour negative." = "Das Silber im Schwarzweißfilm hält Infrarotlicht auf. Staub lässt sich darum nicht vom Bild unterscheiden. Wurde er in Farbchemie (C-41) entwickelt, wähle Farbnegativ.";
 "This scanner has no infrared light to find dust." = "Dieser Scanner hat kein Infrarotlicht, um Staub zu finden.";
 "Clear film" = "Klarer Film";
 "No clear film was found. Without it the colours cannot be worked out." = "Es wurde kein klarer Film gefunden. Ohne ihn lassen sich die Farben nicht bestimmen.";
@@ -131,7 +123,12 @@
 "Only this one" = "Nur dieses";
 "JPEG, for sharing and printing" = "JPEG, zum Teilen und Drucken";
 "TIFF with 16 bits, for editing" = "TIFF mit 16 Bit, zum Bearbeiten";
-"Raw scan as TIFF, for other film apps" = "Rohscan als TIFF, für andere Filmprogramme";
+"Finished pictures" = "Fertige Bilder";
+"For other film apps" = "Für andere Filmprogramme";
+"Raw scan, with dust and film border" = "Rohscan, mit Staub und Filmrand";
+"Infrared scan (experimental)" = "Infrarotscan (experimentell)";
+"The infrared scan shows only the dust. It is slightly larger than the raw scan, so the other app has to line them up." = "Der Infrarotscan zeigt nur den Staub. Er ist etwas größer als der Rohscan, darum muss das andere Programm beide zur Deckung bringen.";
+"File name" = "Dateiname";
 "Choose Folder…" = "Ordner wählen …";
 
 /* Menus */
@@ -142,14 +139,13 @@
 "Licences" = "Lizenzen";
 
 /* Errors */
+"The last roll could not be opened. Its scans are in the Trash." = "Der letzte Film ließ sich nicht öffnen. Seine Scans liegen im Papierkorb.";
 "No clear film was found, so the colours cannot be worked out. Point at a gap between two pictures." = "Es wurde kein klarer Film gefunden, darum lassen sich die Farben nicht bestimmen. Zeige auf eine Lücke zwischen zwei Bildern.";
 "This place is not clear film. Point at a gap between two pictures." = "Diese Stelle ist kein klarer Film. Zeige auf eine Lücke zwischen zwei Bildern.";
 "This place is part of a picture. Point at a gap between two pictures." = "Diese Stelle gehört zu einem Bild. Zeige auf eine Lücke zwischen zwei Bildern.";
 "A scan of this roll cannot be read. Its file may be missing or damaged." = "Ein Scan dieses Films lässt sich nicht lesen. Vielleicht fehlt die Datei oder sie ist beschädigt.";
 "A file with this name already exists. Nothing was replaced." = "Eine Datei mit diesem Namen gibt es schon. Nichts wurde ersetzt.";
 "Dust cannot be taken out of this scan." = "Aus diesem Scan lässt sich kein Staub entfernen.";
-"This folder already holds something. Choose a new name for the roll." = "In diesem Ordner liegt schon etwas. Wähle einen neuen Namen für den Film.";
-"This folder is not a roll of Stillworks, or it was moved." = "Dieser Ordner ist kein Film von Stillworks oder er wurde verschoben.";
 "The disk is full. Make room, then try again." = "Die Festplatte ist voll. Schaffe Platz und versuche es dann noch einmal.";
 "A part of Stillworks is missing. Install the app again." = "Ein Teil von Stillworks fehlt. Installiere die App noch einmal.";
 "No scanner found. Check that it is switched on and plugged in." = "Kein Scanner gefunden. Prüfe, ob er eingeschaltet und verbunden ist.";

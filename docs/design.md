@@ -4,15 +4,15 @@
 
 ## Window
 ```
-┌ Rolls ──┬ toolbar: [Film | Pictures]      Preview   Scan 7 ┬ Settings ┐
-│ Lake 24 │                                                  │ film     │
-│ Rome    │   Film:      the holder with frames to move      │ size     │
-│         │   Pictures:  one picture large, the strip below  │ sliders  │
-├─────────┤                                                  │          │
-│ scanner │                                                  │          │
-└─────────┴──────────────────────────────────────────────────┴──────────┘
+┌ New Roll   toolbar: [Film | Pictures]   Preview   Scan 7 ┬ Settings ┐
+│                                                          │ scanner  │
+│   Film:      the holder with frames to move              │ film     │
+│   Pictures:  one picture large, the strip below          │ sliders  │
+└──────────────────────────────────────────────────────────┴──────────┘
 ```
-- The scanner, and how well it is tested, always shows at the bottom left.
+- **No questions at the start.** The app opens ready for Preview. Only exporting asks for a name and a folder.
+- **Scans are a working copy.** They lie in `~/Library/Application Support/Stillworks/Roll` until the next roll begins or the app closes, then they are deleted. There is no library. If a picture is not exported as it looks now, the app asks first. After a crash the roll is there again.
+- The scanner, and how well it is tested, shows at the top of the film settings.
 - One main button, named after the next step: Preview, Scan 7 frames, Export.
 
 ## Look
