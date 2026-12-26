@@ -51,3 +51,12 @@ Still open: pointing at clear film or at a grey place needs a mouse. A real Voic
 | Grain in repaired dust spots compared with the film around, 2400 dpi | 82%, now 96% (target 90% to 110%) |
 | The same at 4800 dpi | 38%, now 101% |
 | Same frames and colours as ArgyScan after all this | frames as before, colours within 0.2 of 255 steps |
+
+The packed app did the same by its own buttons: preview, three pictures at 1200 dpi with dust removal in 5.5 minutes.
+
+## 6. Scanners we do not have
+`OtherDrivers` answers the app's questions as the drivers of Plustek, Epson, Nikon and Reflecta film scanners would, written from their source code. Target: film source, finest resolution, 16 bits and no change of colours by the driver.
+
+Found and fixed: Nikon scanners would have scanned without focusing; Reflecta scanners with 3600 dpi stopped at 3200. This is no proof that these scanners work. Only somebody who owns one can give that.
+
+Still open: Nikon's holders with several pictures (only the first is scanned), and dust removal with Nikon and Reflecta.

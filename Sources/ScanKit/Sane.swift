@@ -65,8 +65,10 @@ public struct Sane: Sendable {
     }
 
     /// Asks the driver, step by step, what the scanner can do.
-    public func abilities() throws -> Abilities {
-        let start = try options()
+    public func abilities() throws -> Abilities { try Self.abilities(driver) { try options($0) } }
+
+    static func abilities(_ driver: String, asking options: ([String]) throws -> [Option]) throws -> Abilities {
+        let start = try options([])
         let named = start["source"]?.words ?? []
         var found: [Source] = []
         func add(_ light: Source.Light, _ source: String?, infraredMode: Bool = false) throws {
@@ -117,7 +119,10 @@ extension Source {
         let list: [Int]
         switch resolution.values {
         case .numbers(let n): list = n.map { Int($0) }.sorted()
-        case .range(let r, _): list = [75, 150, 300, 600, 1200, 1600, 2400, 2900, 3200, 4000, 4800, 6400, 7200].filter { r.contains(Double($0)) }
+        case .range(let r, let step):  // the finest and its whole fractions, so that the scanner leaves out dots and invents none
+            let finest = Int(r.upperBound)
+            list = [48, 24, 16, 12, 8, 6, 4, 3, 2, 1].filter { finest % $0 == 0 }.map { finest / $0 }
+                .filter { $0 >= 75 && Double($0) >= r.lowerBound && (step <= 0 || (Double($0) - r.lowerBound).remainder(dividingBy: step) == 0) }
         default: return nil
         }
         guard !list.isEmpty else { return nil }

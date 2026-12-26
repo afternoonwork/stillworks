@@ -56,6 +56,8 @@ enum Words {
             set("gamma-value", "1")
             straight = true
         }
+        // Nikon's film scanners focus only when asked, and are blurred otherwise
+        if options["focus-on-centre"]?.values == .flag, options["autofocus"]?.values == .flag { set("focus-on-centre", "yes"); set("autofocus", "yes") }
         for name in ["negative", "invert", "srgb", "clean-image"] where options[name]?.values == .flag { set(name, "no") }
         return (out, straight)
     }
