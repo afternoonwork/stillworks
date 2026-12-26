@@ -153,6 +153,24 @@ enum Sample {
         #expect(discarded.map(\.lastPathComponent) == [w.folder!.name] && last.problem != nil && last.roll != nil)
     }
 
+    @Test func thePictureFollowsAPulledSlider() async throws {
+        let w = try await bench()
+        await w.scanPictures()
+        let id = try #require(w.roll?.pictures.first?.id)
+        try await until { w.images.count == 4 }
+        var last = w.images[id], seen = 0
+        for i in 1...60 {
+            w.change(id, "Exposure") { $0.look.exposure = Double(i) / 100 }
+            try await Task.sleep(for: .milliseconds(5))
+            if w.images[id] !== last { (last, seen) = (w.images[id], seen + 1) }
+        }
+        #expect(seen > 1, "drawn while it is pulled, not only at the end")
+        let calm = try #require(w.roll?[id])
+        try await Task.sleep(for: .milliseconds(500))
+        let shown = try #require(w.images[id]?.dataProvider?.data), right = try #require(await w.image(calm)?.dataProvider?.data)
+        #expect(shown == right && w.problem == nil, "the last setting is what stays")
+    }
+
     @Test func stoppingKeepsWhatIsThere() async throws {
         let w = try await bench(Sample.scanner(dust: false, seconds: 0.4))
         let running = Task { await w.scanPictures() }

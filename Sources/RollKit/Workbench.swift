@@ -56,6 +56,7 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
     @ObservationIgnored private var measured: (frames: [Frame], colours: Roll)?  // of the current strip, until a frame moves
     @ObservationIgnored private var saving: Task<Void, Never>?
     @ObservationIgnored private var drawing: [Picture.ID: Task<Void, Never>] = [:]
+    @ObservationIgnored private var toDraw: [Picture.ID: Frame?] = [:]  // changed since its drawing began, with a frame that is being pulled
 
     public init(device: (any ScanDevice)? = nil) { if let device { scanner = .ready(device) } }
 
@@ -159,7 +160,7 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
     public func close() {
         saveNow()
         drawing.values.forEach { $0.cancel() }
-        (folder, roll, strip, images, drawing, drawnFrom) = (nil, nil, nil, [:], [:], [:])
+        (folder, roll, strip, images, drawing, toDraw, drawnFrom) = (nil, nil, nil, [:], [:], [:], [:])
         undo?.removeAllActions(withTarget: self)
     }
 
@@ -471,31 +472,37 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
         return Frame(x: f.x + c.left * f.width, y: f.y + c.top * f.height, width: (c.right - c.left) * f.width, height: (c.bottom - c.top) * f.height)
     }
 
-    /// Draws the small picture again. Only the last of several quick changes is finished.
-    /// at: a frame that is still being pulled.
+    /// Draws the small picture again. While that runs, only the last of several changes is remembered and drawn next,
+    /// so a pulled slider shows its way and not only its end. at: a frame that is still being pulled.
     private func draw(_ id: Picture.ID, at pulled: Frame? = nil) {
-        drawing[id]?.cancel()
-        drawing[id] = Task { [weak self, darkroom] in
-            guard let self, let folder, var p = roll?[id] else { return }
-            if let pulled { p.frame = pulled }
-            do {
-                let image: CGImage?
-                if p.scan != nil { image = try await darkroom.image(p, in: folder) } else {
-                    guard let previewScan, let colours = pulled == nil ? colours() : measured?.colours ?? colours() else { return }
-                    image = try await offMain { [p] in
-                        let raw = previewScan.scan(of: p.frame), small = raw.small(), own = colours.leaned(to: small)
-                        return try own.developed(raw, own.points(small), look: p.look, as: UInt8.self).image()
-                    }
-                }
-                if !Task.isCancelled { (images[id], drawnFrom[id]) = (image, p.frame) }
-            } catch { if !Task.isCancelled { problem = error } }
+        toDraw.updateValue(pulled, forKey: id)
+        guard drawing[id] == nil else { return }
+        drawing[id] = Task { [weak self] in
+            while !Task.isCancelled, let pulled = self?.toDraw.removeValue(forKey: id) { await self?.drawNow(id, at: pulled) }
+            if !Task.isCancelled { self?.drawing[id] = nil }
         }
+    }
+
+    private func drawNow(_ id: Picture.ID, at pulled: Frame?) async {
+        guard let folder, var p = roll?[id] else { return }
+        if let pulled { p.frame = pulled }
+        do {
+            let image: CGImage?
+            if p.scan != nil { image = try await darkroom.image(p, in: folder) } else {
+                guard let previewScan, let colours = pulled == nil ? colours() : measured?.colours ?? colours() else { return }
+                image = try await offMain { [p] in
+                    let raw = previewScan.scan(of: p.frame), small = raw.small(), own = colours.leaned(to: small)
+                    return try own.developed(raw, own.points(small), look: p.look, as: UInt8.self).image()
+                }
+            }
+            if !Task.isCancelled, roll?[id] != nil { (images[id], drawnFrom[id]) = (image, p.frame) }
+        } catch { if !Task.isCancelled { problem = error } }
     }
 
     /// The large picture for the screen: in full size, or with the film border.
     public func image(_ picture: Picture, full: Bool = false, cropped: Bool = true) async -> CGImage? {
         guard let folder else { return nil }
-        do { return try await darkroom.image(picture, in: folder, full: full, cropped: cropped) } catch { problem = error }
+        do { return try await darkroom.image(picture, in: folder, full: full, cropped: cropped) } catch is CancellationError {} catch { problem = error }
         return nil
     }
 
