@@ -159,7 +159,7 @@ private struct ExportSheet: View {
             HStack {
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Choose Folder…", action: choose).keyboardShortcut(.defaultAction).disabled(kinds.isEmpty || desk.name.trimmingCharacters(in: .whitespaces).isEmpty)
+                Button("Choose Folder…", action: choose).keyboardShortcut(.defaultAction).disabled(kinds.isEmpty)
             }
         }
         .padding(20).frame(width: 400)

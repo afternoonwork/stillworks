@@ -25,7 +25,11 @@ import Testing
         try #require(!w.toScan.isEmpty)
         if let most = given["STILLWORKS_PICTURES"].flatMap(Int.init) { w.change(w.toScan.dropFirst(most).map { var p = $0; p.wanted = false; return p }, "Leave out") }
         let count = w.toScan.count, watch = MemoryWatch()
+        var shares: [Double] = []
+        let live = Task { while !Task.isCancelled { if let l = w.live, l.covers < 1, l.share != shares.last { shares.append(l.share) }; try? await Task.sleep(for: .milliseconds(50)) } }
         try await step("scan \(count) pictures") { await w.scanPictures() }
+        live.cancel()
+        print("REAL live picture: \(shares.count) steps, " + shares.prefix(40).map { String(format: "%.2f", $0) }.joined(separator: " "))
         #expect(w.toScan.isEmpty && w.roll?.pictures.count { $0.scan != nil } == count)
         for p in w.roll?.pictures ?? [] { print("REAL \(p.scan?.file ?? "-"): clean \(p.scan?.clean ?? "no, \(String(describing: p.scan?.dustLeft))")") }
         let target = folder.appendingPathComponent("Finished")

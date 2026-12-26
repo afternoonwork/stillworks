@@ -58,7 +58,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @ObservationIgnored var fit = 1.0  // the zoom that fits
     var asNegative = false
     var exporting = false
-    var name = Desk.today  // of the exported files
+    var name = ""  // of the exported files, before their number
     @ObservationIgnored var openWindow: (() -> Void)?
 
     /// Scans are kept here only until the next roll begins or Stillworks is closed.
@@ -88,7 +88,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func newRoll() {
         guard bench.activity == nil, mayDelete() else { return }
         do { try bench.newRoll(in: place) } catch { bench.problem = error }
-        (mode, selected, pointing, cropping, zoomed, name) = (.film, nil, nil, false, false, Desk.today)
+        (mode, selected, pointing, cropping, zoomed, name) = (.film, nil, nil, false, false, "")
     }
 
     /// Empties the working folder before the app closes. False if the user wants to stay.
@@ -128,8 +128,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         alert.addButton(withTitle: String(localized: "Delete Scans")).hasDestructiveAction = true
         return switch alert.runModal() { case .alertFirstButtonReturn: .export; case .alertThirdButtonReturn: .delete; default: .cancel }
     }
-
-    private static var today: String { String(localized: "Scans \(Date.now.formatted(.iso8601.year().month().day()))") }
 
     /// The pictures that the arrow keys go through.
     var shown: [Picture] { mode == .film ? bench.currentStrip?.pictures ?? [] : bench.roll?.pictures.filter { $0.scan != nil } ?? [] }
