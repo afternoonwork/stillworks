@@ -9,7 +9,9 @@ let package = Package(
     ],
     targets: [
         .target(name: "ScanKit", resources: [.copy("Resources/scanners.json")]),
-        .executableTarget(name: "stillworks-cli", dependencies: ["ScanKit"]),
+        .target(name: "FilmKit"),
+        .executableTarget(name: "stillworks-cli", dependencies: ["ScanKit", "FilmKit"]),
+        .testTarget(name: "FilmKitTests", dependencies: ["FilmKit"]),
         .testTarget(name: "ScanKitTests", dependencies: ["ScanKit"], resources: [.copy("Fixtures")]),
     ]
 )
