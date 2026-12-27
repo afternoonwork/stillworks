@@ -130,32 +130,26 @@ struct FilmView: View {
     }
 }
 
-/// The scan as it arrives, from left to right as the film lies. The bar below moves with the edge of the picture.
+/// The scan as it arrives, from left to right as the film lies. How far it is also shows in the bar at the bottom of the window.
 private struct LiveView: View {
     let live: Workbench.Live, activity: Workbench.Activity
 
     var body: some View {
-        let arriving = activity.step == .preview || activity.step == .picture, done = arriving ? live.share : activity.step == .infrared ? activity.progress ?? 0 : 1
-        let steady: Animation? = done == 0 ? nil : .linear(duration: Workbench.glance)
+        let done = activity.step == .preview || activity.step == .picture ? live.share : 1
         GeometryReader { space in
-            let width = max(min(space.size.width, (space.size.height - 28) * live.length), 1), height = width / live.length
-            VStack(spacing: 18) {
-                ZStack(alignment: .leading) {
-                    Rectangle().fill(.black.opacity(0.18))
-                    Image(decorative: live.image, scale: 1).resizable()
-                        .frame(width: height, height: width * live.covers).rotationEffect(.degrees(-90)).frame(width: width * live.covers, height: height)
-                        .frame(width: width, alignment: .leading)
-                        .mask(alignment: .leading) { Rectangle().frame(width: width * (arriving ? done : 1)).animation(steady, value: done) }
-                }.frame(width: width, height: height)
-                ZStack(alignment: .leading) {
-                    Rectangle().fill(.black.opacity(0.3))
-                    Rectangle().fill(Color.chosen).frame(width: width * done).animation(steady, value: done)
-                }.frame(width: width, height: 10)
+            let width = max(min(space.size.width, space.size.height * live.length), 1), height = width / live.length
+            ZStack(alignment: .leading) {
+                Rectangle().fill(.black.opacity(0.18))
+                Image(decorative: live.image, scale: 1).resizable()
+                    .frame(width: height, height: width * live.covers).rotationEffect(.degrees(-90)).frame(width: width * live.covers, height: height)
+                    .frame(width: width, alignment: .leading)
+                    .mask(alignment: .leading) { Rectangle().frame(width: width * done).animation(done == 0 ? nil : .linear(duration: Workbench.glance), value: done) }
             }
+            .frame(width: width, height: height)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .padding(24)
-        .accessibilityElement(children: .ignore).accessibilityLabel(Text(activity.text)).accessibilityValue(done.formatted(.percent.precision(.fractionLength(0))))
+        .accessibilityElement(children: .ignore).accessibilityLabel(Text(activity.text))
     }
 }
 

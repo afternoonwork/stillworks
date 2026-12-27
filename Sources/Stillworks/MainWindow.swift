@@ -101,7 +101,6 @@ struct ScannerStatus: View {
 }
 
 private struct ActivityBar: View {
-    @Environment(Desk.self) private var desk
     @Environment(Workbench.self) private var bench
     let activity: Workbench.Activity
 
@@ -109,7 +108,7 @@ private struct ActivityBar: View {
         HStack(spacing: 12) {
             Text(activity.text).monospacedDigit()
             if let ends = activity.ends { Text("about \(max(1, Int((ends.timeIntervalSinceNow / 60).rounded()))) min left").monospacedDigit().foregroundStyle(.secondary) }
-            if desk.mode == .film && bench.live != nil { Spacer() } else { ProgressView(value: activity.progress).progressViewStyle(.linear) }  // the live picture has its own
+            ProgressView(value: activity.progress).progressViewStyle(.linear)
             Button("Stop") { bench.stop() }.disabled(activity.stopping)
         }
         .padding(.horizontal, 16).padding(.vertical, 10)
