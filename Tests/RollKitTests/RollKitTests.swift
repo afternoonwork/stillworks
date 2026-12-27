@@ -75,6 +75,13 @@ enum Sample {
         #expect(done())
     }
 
+    @Test func blackAndWhiteFilmScannedAsColourIsLeftAsItIs() async throws {
+        let w = try await bench(RecordedScanner(film: Sample.film.colour, infrared: Sample.film.colour, dpi: Sample.dpi))
+        await w.scanPictures()
+        let scans = w.roll!.pictures.compactMap(\.scan)
+        #expect(w.problem == nil && scans.count == 4 && scans.allSatisfy { $0.dustLeft == .silver && $0.clean == nil })
+    }
+
     @Test func aWholeRoll() async throws {
         let w = try await bench()
         #expect(w.problem == nil && w.currentStrip?.pictures.count == 4 && w.toScan.count == 4 && w.previewImage != nil)

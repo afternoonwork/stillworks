@@ -427,7 +427,7 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
                         try Dust(cleaning: raw, infrared: dark, dpi: dpi, infraredDpi: infrared.dpi).scan.write(folder.file(name + "-clean.tif"), dpi: Double(dpi), raw: true)
                     }
                     done.clean = name + "-clean.tif"
-                } catch FilmError.tooLittleDust { done.dustLeft = .tooLittle } catch FilmError.noMatch { done.dustLeft = .noMatch }
+                } catch FilmError.tooLittleDust { done.dustLeft = .tooLittle } catch FilmError.noMatch { done.dustLeft = .noMatch } catch FilmError.silver { done.dustLeft = .silver }
                 keep(done, for: picture.id)
             }
         }

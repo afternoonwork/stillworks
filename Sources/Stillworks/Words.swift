@@ -48,6 +48,7 @@ extension Scan.DustLeft {
         switch self {
         case .tooLittle: "Almost no dust found. The scan was left as it is."
         case .noMatch: "The dust could not be matched with the picture. The scan was left as it is."
+        case .silver: "This looks like black and white film. Its silver blocks the infrared light that finds dust, so the scan was left as it is."
         }
     }
 }
@@ -67,7 +68,7 @@ func explanation(_ error: any Error) -> Explanation {
         case .partOfPicture: Explanation("This place is part of a picture", "Choose Pick Clear Film again, then click a gap between two pictures.")
         case .unreadable: Explanation("A scan cannot be read", "Its file may be missing or damaged. Scan the picture again.")
         case .exists: Explanation("A file with this name already exists", "Nothing was replaced. Choose another name or folder.")
-        case .tooLittleDust, .noMatch, .resolution: Explanation("Dust cannot be removed from this scan", "The scan stays as it is.")
+        case .tooLittleDust, .noMatch, .silver, .resolution: Explanation("Dust cannot be removed from this scan", "The scan stays as it is.")
         }
     case let e as ScanError: scanExplanation(e)
     case CocoaError.fileReadCorruptFile: Explanation("The last scans could not be opened", "They are in the Trash.")

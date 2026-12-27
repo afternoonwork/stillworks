@@ -212,6 +212,12 @@ import Testing
         #expect(try Dust(cleaning: dusty, infrared: infrared, dpi: 600, infraredDpi: 600).quality > 0.7)
     }
 
+    /// Black and white film scanned as colour film: the picture itself shows in infrared and must not be taken for dust.
+    @Test func silverIsNotDust() {
+        let s = scans()
+        #expect(throws: FilmError.silver) { try Dust(cleaning: s.dusty, infrared: s.dusty, dpi: 600, infraredDpi: 600) }
+    }
+
     @Test func aStrangeInfraredScanIsRefused() {
         let one = scans(), other = scans(dust: 150)
         #expect(throws: FilmError.noMatch) { try Dust(cleaning: one.dusty, infrared: RawScan(width: one.dusty.width, height: one.dusty.height, channels: 3, values: other.infrared.values.reversed()), dpi: 600, infraredDpi: 600) }

@@ -12,7 +12,7 @@ public struct Scan: Codable, Sendable, Equatable {
     public var points: Points
     public var crop: Crop  // the picture without film border
     public var dustLeft: DustLeft?
-    public enum DustLeft: String, Codable, Sendable { case tooLittle, noMatch }  // why dust was not taken out
+    public enum DustLeft: String, Codable, Sendable { case tooLittle, noMatch, silver }  // why dust was not taken out
 }
 
 /// One picture on the film.

@@ -1,6 +1,6 @@
 import Foundation
 
-public enum FilmError: Error, Equatable { case noClearFilm, notClearFilm, partOfPicture, unreadable, exists, tooLittleDust, noMatch, resolution }
+public enum FilmError: Error, Equatable { case noClearFilm, notClearFilm, partOfPicture, unreadable, exists, tooLittleDust, noMatch, silver, resolution }
 
 /// A picture on the glass, in mm.
 public struct Frame: Codable, Sendable, Equatable {

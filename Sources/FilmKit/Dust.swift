@@ -26,6 +26,7 @@ public struct Dust: Sendable {
         let holder = Self.holder(light, reach: 12 * k), edge = 10 * k
         marks = Plane(width: marks.width, height: marks.height) { holder.x[$0] || holder.y[$1] ? 0 : marks[$0, $1] }
         let typical = median(marks.sample(inset: edge)), noise = 1.48 * median(marks.sample(inset: edge).map { abs($0 - typical) })
+        guard !Self.isSilver(light, colour, holder, k) else { throw FilmError.silver }
         let fit = try Self.fit(marks, on: Self.defects(colour, k), k, noise)
 
         let w = colour.width, h = colour.height
@@ -54,6 +55,21 @@ public struct Dust: Sendable {
         let x = (0..<light.width).map { x in median(stride(from: 0, to: light.height, by: 4).map { light[x, $0] }) < dark }
         let y = (0..<light.height).map { y in median(stride(from: 0, to: light.width, by: 4).map { light[$0, y] }) < dark }
         return (wide(x), wide(y))
+    }
+
+    /// Whether the picture itself shows in infrared. Silver stops infrared light about as much as visible light (ratio near 1), dyes hardly at all (near 0).
+    /// Wide medians leave out dust and forgive that both scans are not lined up yet.
+    private static func isSilver(_ light: Plane, _ colour: Plane, _ holder: (x: [Bool], y: [Bool]), _ k: Int) -> Bool {
+        let n = 8 * k, a = light.smaller(n).middles(), b = colour.smaller(n).middles()
+        var places: [(seen: Float, infrared: Float)] = []
+        for y in 0..<min(a.height, b.height) where !holder.y[y * n + n / 2] { for x in 0..<min(a.width, b.width) where !holder.x[x * n + n / 2] {
+            places.append((log10(max(b[x, y], 50)), log10(max(a[x, y], 50))))
+        } }
+        guard places.count > 1 else { return false }
+        places.sort { $0.seen < $1.seen }
+        let dark = places.prefix(places.count / 2), bright = places.suffix(places.count / 2)
+        let seen = median(bright.map(\.seen)) - median(dark.map(\.seen)), infrared = median(bright.map(\.infrared)) - median(dark.map(\.infrared))
+        return infrared > 0.03 && infrared > 0.5 * seen
     }
 
     private struct Mark { let x, y, weight: Float }
