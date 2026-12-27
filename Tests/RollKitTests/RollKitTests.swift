@@ -108,6 +108,16 @@ enum Sample {
         #expect(try Data(contentsOf: target.appendingPathComponent("Lake 02 infrared.tif")) == Data(contentsOf: folder.file("02-infrared.tif")))
         #expect(await again.export([ids[1]], as: Export(), to: target, named: " ").map(\.lastPathComponent) == ["02.jpg"])  // without a name only the number
         #expect(await again.export([ids[0]], as: Export(), to: target, named: "../a:b").map(\.lastPathComponent) == ["-a-b 01.jpg"])
+
+        // the next batch goes on after the last number, and keeps its numbers when it is exported again
+        for other in ["Lake 2026.jpg", "Lake 50 notes.txt", "Lakeside 70.jpg"] { try Data().write(to: target.appendingPathComponent(other)) }
+        var next = again.roll!
+        next.exportedAfter = nil
+        try folder.save(next)
+        let second = Workbench()
+        try second.open(folder)
+        #expect(await second.export([ids[1]], as: Export(), to: target, named: "Lake").map(\.lastPathComponent) == ["Lake 05.jpg"])
+        #expect(await second.export(ids, as: Export(), to: target, named: "Lake").map(\.lastPathComponent) == ["Lake 04.jpg", "Lake 05 (2).jpg", "Lake 06.jpg"])
     }
 
     @Test func aPrintWithoutFilmLight() async throws {

@@ -61,6 +61,7 @@ public struct RollDocument: Codable, Sendable, Equatable {
     public var dpi: Int
     public var dust: Bool
     public var strips: [Strip] = []
+    var exportedAfter: [String: Int]?  // the highest number that was there before this roll, by folder and name
 
     public init(kind: FilmKind, dpi: Int = 2400, dust: Bool = true) { (self.kind, self.dpi, self.dust) = (kind, dpi, dust) }
 

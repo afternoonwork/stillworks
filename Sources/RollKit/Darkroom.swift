@@ -42,6 +42,15 @@ public struct Export: Codable, Sendable, Equatable {
     public var isEmpty: Bool { !keepsPictures && !infrared }
     var keepsPictures: Bool { jpeg || tiff || raw }  // an infrared scan alone is no picture
 
+    /// The highest number among the exported files whose names begin like this, 0 if there are none.
+    /// Only two or three digits count, so that a year or a camera's number is not taken for one.
+    static func highestNumber(after start: String, in target: URL) -> Int {
+        let start = start.lowercased(), files = (try? FileManager.default.contentsOfDirectory(atPath: target.path)) ?? []
+        return files.map { $0.lowercased() }.filter { $0.hasPrefix(start) }.compactMap {
+            $0.dropFirst(start.count).wholeMatch(of: /(\d{2,3})( raw| infrared)?( \(\d+\))?\.(jpg|tif)/).flatMap { Int($0.1) }
+        }.max() ?? 0
+    }
+
     /// Writes one picture and returns the new files. A name that is taken gets a number, nothing is replaced.
     func write(_ picture: Picture, named name: String, from folder: RollFolder, to target: URL) throws -> [URL] {
         guard let scan = picture.scan, let file = picture.file else { return [] }
