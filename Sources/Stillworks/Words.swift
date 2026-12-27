@@ -48,7 +48,7 @@ extension Scan.DustLeft {
         switch self {
         case .tooLittle: "Almost no dust found. The scan was left as it is."
         case .noMatch: "The dust could not be matched with the picture. The scan was left as it is."
-        case .silver: "This looks like black and white film. Its silver blocks the infrared light that finds dust, so the scan was left as it is. For the right type, choose Next Scans, then Black and white negative."
+        case .silver: "This looks like black and white film. Its silver blocks the infrared light that finds dust, so the scan was left as it is."
         }
     }
 }
