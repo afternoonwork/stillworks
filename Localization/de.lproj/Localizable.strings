@@ -17,8 +17,8 @@
 "Delete the current scans and begin with other film. For more pictures from the same roll, put them in and choose Preview." = "Die aktuellen Scans löschen und mit anderem Film beginnen. Für weitere Bilder derselben Rolle: einlegen und auf „Vorschau“ klicken.";
 "1 picture is not exported yet" = "1 Bild wurde noch nicht exportiert";
 "%lld pictures are not exported yet" = "%lld Bilder wurden noch nicht exportiert";
-"Stillworks deletes its scans when you go on to the next scans or close the app. Pictures and changes that you have not exported will be lost." = "Stillworks löscht die Scans, wenn du zu den nächsten Scans übergehst oder die App schließt. Bilder und Änderungen, die du nicht exportiert hast, gehen verloren.";
 "Delete Scans" = "Scans löschen";
+"Delete and Quit" = "Löschen und beenden";
 "Can be changed until the first picture is scanned" = "Kann geändert werden, solange noch kein Bild gescannt ist";
 "Colour negative" = "Farbnegativ";
 "Black and white negative" = "Schwarzweißnegativ";

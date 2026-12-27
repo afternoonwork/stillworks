@@ -86,14 +86,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func newRoll() {
-        guard bench.activity == nil, mayDelete() else { return }
+        guard bench.activity == nil, mayDelete(quitting: false) else { return }
         do { try bench.newRoll(in: place) } catch { bench.problem = error }
         (mode, selected, pointing, cropping, zoomed, name) = (.film, nil, nil, false, false, "")
     }
 
     /// Empties the working folder before the app closes. False if the user wants to stay.
     func leave() -> Bool {
-        guard mayDelete() else {
+        guard mayDelete(quitting: true) else {
             openWindow?()  // closing the window is what may have ended the app
             return false
         }
@@ -104,12 +104,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: Pictures that nobody has exported
 
     enum Answer { case export, cancel, delete }
-    @ObservationIgnored var ask: @MainActor (Int) -> Answer = Desk.askInFront
+    @ObservationIgnored var ask: @MainActor (_ count: Int, _ quitting: Bool) -> Answer = Desk.askInFront
 
-    private func mayDelete() -> Bool {
+    private func mayDelete(quitting: Bool) -> Bool {
         let left = bench.unsaved
         guard !left.isEmpty else { return true }
-        switch ask(left.count) {
+        switch ask(left.count, quitting) {
         case .delete: return true
         case .cancel: return false
         case .export:
@@ -119,13 +119,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    private static func askInFront(_ count: Int) -> Answer {
+    private static func askInFront(_ count: Int, quitting: Bool) -> Answer {
         let alert = NSAlert()
         alert.messageText = count == 1 ? String(localized: "1 picture is not exported yet") : String(localized: "\(count) pictures are not exported yet")
-        alert.informativeText = String(localized: "Stillworks deletes its scans when you go on to the next scans or close the app. Pictures and changes that you have not exported will be lost.")
         alert.addButton(withTitle: String(localized: "Export…"))
         alert.addButton(withTitle: String(localized: "Cancel")).keyEquivalent = "\u{1b}"
-        alert.addButton(withTitle: String(localized: "Delete Scans")).hasDestructiveAction = true
+        alert.addButton(withTitle: quitting ? String(localized: "Delete and Quit") : String(localized: "Delete Scans")).hasDestructiveAction = true
         return switch alert.runModal() { case .alertFirstButtonReturn: .export; case .alertThirdButtonReturn: .delete; default: .cancel }
     }
 
