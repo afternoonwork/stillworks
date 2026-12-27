@@ -523,6 +523,7 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
     // MARK: Export
 
     /// Writes these pictures to a folder and returns the new files. They are called by this name and their number among the scans of the roll, or only by the number.
+    /// The numbers go on after those of earlier rolls with this name in the same folder. A picture exported again keeps its number.
     @discardableResult
     public func export(_ ids: [Picture.ID], as kinds: Export, to target: URL, named name: String? = nil) async -> [URL] {
         var written: [URL] = []
@@ -530,13 +531,17 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
             guard let folder, let all = roll?.pictures else { return }
             let numbered = all.filter { $0.scan != nil }.enumerated().filter { ids.contains($1.id) }
             let title = String((name ?? folder.name).replacing(/[\/:]/, with: "-").trimmingPrefix { $0 == "." }).trimmingCharacters(in: .whitespaces)
+            let start = title.isEmpty ? "" : title + " ", key = target.standardizedFileURL.appendingPathComponent(start).path
+            let before = roll?.exportedAfter?[key] ?? Export.highestNumber(after: start, in: target)
             var failed: (any Error)?
             for (n, (number, picture)) in numbered.enumerated() {
                 if stopped { throw ScanError.cancelled }
                 activity = Activity(step: .export, number: n + 1, count: numbered.count, progress: Double(n) / Double(numbered.count))
-                let name = (title.isEmpty ? "" : title + " ") + String(format: "%02d", number + 1)
+                let name = start + String(format: "%02d", before + number + 1)
                 do {
                     written += try await offMain { try kinds.write(picture, named: name, from: folder, to: target) }
+                    let known = roll?.exportedAfter ?? [:]
+                    roll?.exportedAfter = known.merging([key: before]) { $1 }
                     if kinds.keepsPictures { roll?[picture.id]?.exported = picture.finish }
                 } catch { failed = error }  // the others are still written
             }
