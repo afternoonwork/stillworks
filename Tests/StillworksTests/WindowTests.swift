@@ -164,6 +164,7 @@ import Testing
         let page = try #require(desk.shown.first)
         #expect(bench.problem == nil && desk.shown.count == 1)
         try await until { bench.images.count == 1 }
+        try await look("45-document-not-chosen")
         desk.selected = page.id
         try await look("42-document-page")
         desk.moveFrame(.leftArrow, resize: true)
@@ -173,6 +174,9 @@ import Testing
         await desk.scan()
         #expect(desk.mode == .pictures && bench.problem == nil && !bench.unsaved.isEmpty)
         try await look("43-document-scan")
+        desk.cropping = true
+        try await look("46-document-crop")
+        desk.cropping = false
         desk.startOver()
         #expect(bench.roll?[page.id]?.look.turns == 0)
         desk.exporting = true

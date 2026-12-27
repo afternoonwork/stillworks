@@ -59,7 +59,7 @@ struct FilmView: View {
                     }
                     if let drawn {
                         let r = table.screen(drawn)
-                        Rectangle().strokeBorder(Color.chosen, lineWidth: 2).frame(width: r.width, height: r.height).position(x: r.midX, y: r.midY)
+                        Rectangle().strokeBorder(upright ? Color.onPaper : .chosen, lineWidth: 2).frame(width: r.width, height: r.height).position(x: r.midX, y: r.midY)
                     }
                 }
                 .clipShape(Path(table.visible)).contentShape(Path(table.visible))
@@ -187,7 +187,7 @@ private struct FrameView: View {
                     .frame(width: rect.width, height: rect.height).clipped()
                     .opacity(picture.wanted || picture.scan != nil ? 1 : 0.35)
             }
-            Rectangle().strokeBorder(chosen ? Color.chosen : .white.opacity(0.7), lineWidth: chosen ? 3 : 1)
+            Rectangle().strokeBorder(upright ? Color.onPaper : chosen ? .chosen : .white.opacity(0.7), lineWidth: chosen ? 3 : upright ? 2 : 1)
         }
         .overlay(alignment: .topLeading) { badge.padding(6) }
         .contentShape(.rect)
@@ -251,7 +251,7 @@ private struct FrameView: View {
 
     private func handle(_ side: Alignment, _ edit: @escaping (inout Frame, Double, Double) -> Void) -> some View {
         let tall = side == .leading || side == .trailing
-        return Capsule().fill(Color.chosen).stroke(.white, lineWidth: 1).frame(width: tall ? 7 : 26, height: tall ? 26 : 7)
+        return Capsule().fill(upright ? Color.onPaper : .chosen).stroke(.white, lineWidth: 1).frame(width: tall ? 7 : 26, height: tall ? 26 : 7)
             .contentShape(.rect.inset(by: -8)).gesture(pull(edit))
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: side)
     }
