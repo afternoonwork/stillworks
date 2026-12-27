@@ -28,12 +28,14 @@ extension FilmFormat {
 }
 
 extension Workbench.Activity {
+    /// The longest text while pictures are scanned.
+    var longest: LocalizedStringKey { "Infrared scan for dust, picture \(count) of \(count)…" }
     var text: LocalizedStringKey {
         if stopping { return "Stopping…" }
         return switch step {
         case .preview: "Making the preview…"
         case .picture: "Scanning picture \(number) of \(count)…"
-        case .infrared: "Looking for dust on picture \(number) of \(count)…"
+        case .infrared: "Infrared scan for dust, picture \(number) of \(count)…"
         case .dust: "Removing dust…"
         case .export: "Exporting picture \(number) of \(count)…"
         }

@@ -101,19 +101,36 @@ struct ScannerStatus: View {
 }
 
 private struct ActivityBar: View {
-    @Environment(Desk.self) private var desk
     @Environment(Workbench.self) private var bench
     let activity: Workbench.Activity
 
     var body: some View {
         HStack(spacing: 12) {
-            Text(activity.text).monospacedDigit()
+            // room for the longest text of a scan, so that the bar stays in its place from step to step
+            ZStack(alignment: .leading) {
+                if [.picture, .infrared, .dust].contains(activity.step) { Text(activity.longest).hidden() }
+                Text(activity.text)
+            }.monospacedDigit().lineLimit(1).fixedSize()
+            if let done = activity.progress { SmoothBar(done: done) } else { ProgressView().progressViewStyle(.linear) }
             if let ends = activity.ends { Text("about \(max(1, Int((ends.timeIntervalSinceNow / 60).rounded()))) min left").monospacedDigit().foregroundStyle(.secondary) }
-            if desk.mode == .film && bench.live != nil { Spacer() } else { ProgressView(value: activity.progress).progressViewStyle(.linear) }  // the live picture has its own
             Button("Stop") { bench.stop() }.disabled(activity.stopping)
         }
         .padding(.horizontal, 16).padding(.vertical, 10)
         .background(.bar)
+    }
+}
+
+/// Glides from value to value, where the system's bar jumps ten times a second.
+private struct SmoothBar: View {
+    let done: Double
+
+    var body: some View {
+        GeometryReader { space in
+            Capsule().fill(.quaternary)
+            Capsule().fill(.tint).frame(width: space.size.width * min(max(done, 0), 1)).animation(.linear(duration: 0.3), value: done)
+        }
+        .frame(height: 6)
+        .accessibilityRepresentation { ProgressView(value: done) }
     }
 }
 

@@ -22,7 +22,8 @@ extension RawScan {
         guard let file = RawFile(url, arriving: true) else { return nil }
         let k = step(file.width, file.height, longest)
         guard file.rows >= k, file.width >= k else { return nil }
-        return (file.scan(every: k, quick: true), Double(file.rows) / Double(file.height), Double(file.height) / Double(file.width))
+        // counted in the rows of the small picture: only then does each row keep its place while more arrive
+        return (file.scan(every: k, quick: true), Double(file.rows / k) / Double(file.height / k), Double(file.height) / Double(file.width))
     }
 
     static func readWithImageIO(_ url: URL) throws -> (scan: RawScan, dpi: Double) {

@@ -13,7 +13,7 @@
 - **No questions at the start.** The app opens ready for Preview. Only exporting asks for a folder and, if wanted, a name. The files are numbered through the roll: `Holiday 01`, or just `01`.
 - **Scans are a working copy.** They lie in `~/Library/Application Support/Stillworks/Roll` until the next roll begins or the app closes, then they are deleted. There is no library. If a picture is not exported as it looks now, the app asks first. After a crash the roll is there again.
 - The scanner shows at the top of the film settings. How well it is tested is not said; a scanner that is not supported gives a message.
-- While a scan runs, the picture builds up from left to right as its rows arrive. The bar below has the same width and moves with its edge: one number drives both.
+- While a scan runs, the picture builds up from left to right as its rows arrive. Nothing else is drawn around it; the only progress bar is in the status bar, the same in Preview and Scans.
 - A frame cannot leave the film it lies on. Its small picture always shows the film in that place and is never stretched.
 - Pictures zoom with two fingers, Command and the wheel, a double click or Command + and −, also while they are cropped. A click outside the crop ends cropping.
 - Picking grey shows a loupe with the measured piece and its colour.

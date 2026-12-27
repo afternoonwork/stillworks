@@ -68,7 +68,7 @@ import Testing
         #expect(found.scan.height == 26 && found.scan.values == Array(scan.values.prefix(26 * 61 * 3)))
         #expect(found.share == 26 / 47.0 && found.length == 47 / 61.0 && RawFile(url) == nil)
         let small = try #require(RawScan.arriving(url, longest: 16))
-        #expect(small.scan.width == 15 && small.scan.height == 6)
+        #expect(small.scan.width == 15 && small.scan.height == 6 && small.share == 6 / 11.0)  // whole small rows, so that each keeps its place
         #expect(try RawScan.arriving(file(all))?.share == 1)
         try? FileManager.default.removeItem(at: home)
     }

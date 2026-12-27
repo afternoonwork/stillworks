@@ -102,6 +102,19 @@ enum Sample {
         #expect(await again.export([ids[0]], as: Export(), to: target, named: "../a:b").map(\.lastPathComponent) == ["-a-b 01.jpg"])
     }
 
+    @Test func dustOnlyWhereItCanBeFound() async throws {
+        let w = try await bench(dpi: 300)
+        #expect(!w.canRemoveDust && w.dustResolution == 600)
+        for p in w.toScan.dropFirst() { w.change(p.id, "Leave out") { $0.wanted = false } }
+        await w.scanPictures()
+        #expect(try w.problem == nil && files() == ["01.tif", "preview-01.tif"])
+        w.set(\.dpi, 600)
+        #expect(w.canRemoveDust && w.roll?.dust == true)  // the wish is kept
+        w.set(\.kind, .blackWhite)
+        #expect(!w.canRemoveDust)
+        #expect(!Workbench(device: Sample.scanner(dust: false)).canRemoveDust)
+    }
+
     @Test func theWorkingFolderHoldsOneRoll() async throws {
         let place = home.appendingPathComponent("Work"), target = home.appendingPathComponent("Out"), other = home.appendingPathComponent("Mine.txt")
         try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)

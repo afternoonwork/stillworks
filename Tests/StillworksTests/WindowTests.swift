@@ -30,7 +30,7 @@ import Testing
             bench = Workbench(device: RecordedScanner(film: film.scan, dpi: film.dpi, seconds: 0.5))
         } else { bench = Workbench(device: RecordedScanner(film: Self.drawn(), dpi: 150)) }
         desk = Desk(bench: bench, place: home)
-        desk.ask = { _ in .cancel }
+        desk.ask = { _, _ in .cancel }
         window = Front(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .resizable, .closable, .fullSizeContentView], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentViewController = NSHostingController(rootView: MainWindow().environment(desk).environment(bench).tint(.accent))
@@ -133,12 +133,12 @@ import Testing
         let folder = try #require(desk.bench.folder)
         desk.newRoll()
         #expect(!desk.leave() && desk.bench.folder == folder && desk.bench.unsaved.count == pictures.count)
-        desk.ask = { _ in .export }
+        desk.ask = { _, _ in .export }
         desk.newRoll()
         #expect(desk.exporting && desk.bench.folder == folder)
         desk.exporting = false
         try await until { window.attachedSheet == nil }
-        desk.ask = { _ in .delete }
+        desk.ask = { _, _ in .delete }
         desk.newRoll()
         #expect(desk.mode == .film && desk.selected == nil && desk.bench.roll?.strips.isEmpty == true && desk.bench.problem == nil)
         #expect(!FileManager.default.fileExists(atPath: folder.url.path))

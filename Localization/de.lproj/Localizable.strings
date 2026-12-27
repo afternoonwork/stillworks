@@ -17,8 +17,8 @@
 "Delete the current scans and begin with other film. For more pictures from the same roll, put them in and choose Preview." = "Die aktuellen Scans löschen und mit anderem Film beginnen. Für weitere Bilder derselben Rolle: einlegen und auf „Vorschau“ klicken.";
 "1 picture is not exported yet" = "1 Bild wurde noch nicht exportiert";
 "%lld pictures are not exported yet" = "%lld Bilder wurden noch nicht exportiert";
-"Stillworks deletes its scans when you go on to the next scans or close the app. Pictures and changes that you have not exported will be lost. Exported files stay." = "Stillworks löscht die Scans, wenn du zu den nächsten Scans übergehst oder die App schließt. Bilder und Änderungen, die du nicht exportiert hast, gehen verloren. Exportierte Dateien bleiben erhalten.";
 "Delete Scans" = "Scans löschen";
+"Delete and Quit" = "Löschen und beenden";
 "Can be changed until the first picture is scanned" = "Kann geändert werden, solange noch kein Bild gescannt ist";
 "Colour negative" = "Farbnegativ";
 "Black and white negative" = "Schwarzweißnegativ";
@@ -37,7 +37,7 @@
 "Stopping…" = "Wird gestoppt …";
 "Making the preview…" = "Vorschau wird erstellt …";
 "Scanning picture %lld of %lld…" = "Bild %lld von %lld wird gescannt …";
-"Looking for dust on picture %lld of %lld…" = "Bild %lld von %lld wird auf Staub geprüft …";
+"Infrared scan for dust, picture %lld of %lld…" = "Infrarotscan zur Stauberkennung, Bild %lld von %lld …";
 "Removing dust…" = "Staub wird entfernt …";
 "Exporting picture %lld of %lld…" = "Bild %lld von %lld wird exportiert …";
 
@@ -74,6 +74,7 @@
 "Remove dust" = "Staub entfernen";
 "Not possible with black and white film, because its silver blocks the infrared light that finds dust. For black and white film developed in colour chemistry (C-41), choose Colour negative." = "Bei Schwarzweißfilm nicht möglich: Das Silber im Film blockiert das Infrarotlicht, mit dem Staub erkannt wird. Für Schwarzweißfilm, der im Farbprozess C-41 entwickelt wurde, wähle „Farbnegativ“.";
 "Not possible with this scanner. It has no infrared light to find dust." = "Mit diesem Scanner nicht möglich. Er hat kein Infrarotlicht, um Staub zu erkennen.";
+"Not possible at this resolution. Choose %@ dpi to remove dust." = "Bei dieser Auflösung nicht möglich. Wähle %@ dpi, um Staub zu entfernen.";
 "Clear film" = "Unbelichteter Film";
 "No clear film was found. Stillworks needs it to work out the colours. Pick a gap between two pictures." = "Es wurde kein unbelichteter Film gefunden. Stillworks benötigt ihn, um die Farben zu bestimmen. Wähle eine Stelle zwischen zwei Bildern.";
 "This scanner sees one picture at a time. For the best colours, preview a blank piece of the film first." = "Dieser Scanner erfasst immer nur ein Bild. Für die besten Farben erstelle zuerst eine Vorschau von einem unbelichteten Stück Film.";
