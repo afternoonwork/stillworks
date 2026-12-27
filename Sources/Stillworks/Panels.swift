@@ -12,7 +12,7 @@ struct FilmPanel: View {
         Form {
             Section("Scanner") { ScannerStatus() }
             if let roll = bench.roll {
-                let paper = roll.kind == .document
+                let paper = roll.kind == .print
                 Section("Original") {
                     Picker("Type", selection: Binding { roll.kind } set: { kind in Task { await bench.setKind(kind) } }) {
                         ForEach(bench.kinds.contains(roll.kind) ? bench.kinds : [roll.kind], id: \.self) { Text($0.name).tag($0) }
@@ -25,7 +25,7 @@ struct FilmPanel: View {
                         }
                     }
                     if roll.strips.count > 1 {
-                        Picker(paper ? "Page" : "Strip", selection: Binding { bench.strip } set: { id in if let id { desk.selected = nil; Task { await bench.choose(id) } } }) {
+                        Picker(paper ? "Print" : "Strip", selection: Binding { bench.strip } set: { id in if let id { desk.selected = nil; Task { await bench.choose(id) } } }) {
                             ForEach(Array(roll.strips.enumerated()), id: \.element.id) { Text("\($0 + 1)").tag(Strip.ID?.some($1.id)) }
                         }
                     }

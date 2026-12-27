@@ -110,11 +110,11 @@ enum Sample {
         #expect(await again.export([ids[0]], as: Export(), to: target, named: "../a:b").map(\.lastPathComponent) == ["-a-b 01.jpg"])
     }
 
-    @Test func aDocumentWithoutFilmLight() async throws {
+    @Test func aPrintWithoutFilmLight() async throws {
         let w = Workbench(device: RecordedScanner(glass: Sample.glass, dpi: 150))
         try w.begin(in: home.appendingPathComponent("Work"))
-        try await until { w.roll?.kind == .document }  // the scanner can do nothing else
-        #expect(w.kinds == [.document] && w.roll?.dpi == 300 && w.resolutions == [300, 600] && !w.canRemoveDust)
+        try await until { w.roll?.kind == .print }  // the scanner can do nothing else
+        #expect(w.kinds == [.print] && w.roll?.dpi == 300 && w.resolutions == [300, 600] && !w.canRemoveDust)
         await w.preview()
         let page = try #require(w.toScan.first)
         #expect(w.problem == nil && w.toScan.count == 1 && page.look.turns == 0 && abs(page.frame.width - 148) < 2.5 && abs(page.frame.height - 210) < 2.5)
@@ -129,13 +129,13 @@ enum Sample {
         #expect(file.lastPathComponent == "Letter 01.jpg" && out.height > out.width && out[600, 100, 1] > 55000)  // upright, and paper is white
     }
 
-    @Test func changingBetweenFilmAndDocument() async throws {
+    @Test func changingBetweenFilmAndPrint() async throws {
         let film = Sample.film.colour, w = Workbench(device: RecordedScanner(film: film, glass: Sample.glass, dpi: 300))
         try w.begin(in: home.appendingPathComponent("Work"))
         #expect(w.kinds == FilmKind.allCases && w.roll?.kind == .colour)
         await w.preview()
         #expect(w.toScan.count == 4)
-        await w.setKind(.document)
+        await w.setKind(.print)
         #expect(w.roll?.strips.isEmpty == true && w.previewScan == nil && w.roll?.dpi == 300)  // seen in another light
         await w.setKind(.slide)
         #expect(w.roll?.dpi == 2400 && w.problem == nil)

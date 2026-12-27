@@ -17,7 +17,7 @@
   - `Scripts/build_app.sh` makes one app for both processors. Started on Intel in English, German, French and Japanese.
   - The packed app was used with the 8800F: found it, made the preview, scanned three 6x6 pictures with dust removal. Results and targets: `docs/quality.md`.
 
-- Documents: one page from the glass, 300 or 600 dpi, also with scanners that have no light for film. Tried with one real page on the 8800F, everything else is drawn: white, grey and black lids, a page in the corner or free on the glass, A4 over nearly all of it.
+- Prints: one at a time from the glass, 300 or 600 dpi, also with scanners that have no light for film. Tried with one real page on the 8800F, everything else is drawn: white, grey and black lids, a page in the corner or free on the glass, A4 over nearly all of it.
 
 ## Known limits
 - White paper on a white lid may show no edge, then the whole glass is scanned. A crooked page is framed but not straightened.
@@ -37,3 +37,6 @@
 
 ## Next
 - Step 5: 8-bit and odd resolutions, measurement without film, "Test my scanner".
+
+## To consider, not decided
+- Real document scanning: PDF, several pages in one file, text recognition, straightening. Only then would "Document" be the right name.

@@ -55,7 +55,7 @@ private struct MainButtons: View {
         if desk.mode == .film {
             let count = bench.toScan.count
             Button("Preview") { Task { await bench.preview() } }
-                .help(bench.roll?.kind == .document ? "Scan the glass quickly and find the page" : "Scan all the film quickly and find the pictures")
+                .help(bench.roll?.kind == .print ? "Scan the glass quickly and find the print" : "Scan all the film quickly and find the pictures")
                 .disabled(bench.activity != nil || bench.device == nil)
             Button(count == 0 ? "Scan Pictures" : count == 1 ? "Scan 1 Picture" : "Scan \(count) Pictures") { Task { await desk.scan() } }
                 .buttonStyle(.borderedProminent).tint(.button)
@@ -150,7 +150,7 @@ private struct ExportSheet: View {
         (kinds.jpeg, kinds.tiff, kinds.raw, kinds.infrared) = (jpeg, tiff, raw && !paper, infrared && hasInfrared)
         return kinds
     }
-    private var paper: Bool { bench.roll?.kind == .document }
+    private var paper: Bool { bench.roll?.kind == .print }
     private var hasInfrared: Bool { chosen.contains { $0.scan?.infrared != nil } }
 
     var body: some View {

@@ -158,7 +158,7 @@ extension Color {
     static let accent = Color(light: 0x0B6E80, dark: 0x3FB4C8)  // text and controls
     static let button = Color(light: 0x0B6E80, dark: 0x1C7F92)  // behind white text
     static let chosen = Color(light: 0x7FD6E5, dark: 0x7FD6E5)  // frames on the surround
-    static let onPaper = Color(light: 0x1C7F92, dark: 0x1C7F92)  // frames on a document, whose paper and lid can be white or black
+    static let onPaper = Color(light: 0x1C7F92, dark: 0x1C7F92)  // frames on a print, whose paper and lid can be white or black
     static let surround = Color(light: 0x6E6E6E, dark: 0x262626)  // without any colour, so that it does not mislead the eye
 
     private init(light: Int, dark: Int) {

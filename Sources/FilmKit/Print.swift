@@ -4,7 +4,7 @@ extension FilmPreview {
     /// The sheet on the glass, or the whole glass if it cannot be told from the lid. Lids are white, grey or black and unevenly lit,
     /// so what counts is the edge around the sheet and not its brightness.
     /// shortcut: an upright rectangle around everything that lies there, a crooked sheet is not straightened; find its corners if that is wanted.
-    func page(_ roll: Roll) -> Frame {
+    func sheet(_ roll: Roll) -> Frame {
         let whole = Frame(x: 0, y: 0, width: Double(raw.width) / mm, height: Double(raw.height) / mm)
         let k = max(Int(mm.rounded()), 1), small = raw.smaller(k), w = small.width, h = small.height, px = mm / Double(k)  // px: about 1 for each mm
         let least = Int(15 * px)  // no sheet is narrower, but the dark ends of a lid are

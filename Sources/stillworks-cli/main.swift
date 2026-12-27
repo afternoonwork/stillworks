@@ -6,8 +6,8 @@ let help = """
 stillworks-cli list                          what is plugged in, without touching it
 stillworks-cli abilities [--pretend]         what the scanner can do, as JSON
 stillworks-cli scan <glass|film|infrared> <dpi> <file.tif> [x y width height in mm] [--pretend]
-stillworks-cli frames <preview.tif> <colour|blackWhite|slide|document> [6x6]      clear film and frames, as JSON
-stillworks-cli develop <preview.tif> <colour|blackWhite|slide|document> <scan.tif> <x> <y> <new file.jpg or .tif> [--haze 0.5]
+stillworks-cli frames <preview.tif> <colour|blackWhite|slide|print> [6x6]      clear film and frames, as JSON
+stillworks-cli develop <preview.tif> <colour|blackWhite|slide|print> <scan.tif> <x> <y> <new file.jpg or .tif> [--haze 0.5]
                                              one scan of the frame at x, y mm
 stillworks-cli clean <scan.tif> <infrared.tif> <new file.tif>            the same raw scan without dust
 frames and develop take --light <map.json> for uneven light.

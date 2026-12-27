@@ -262,7 +262,7 @@ private struct CropFrame: View {
     @Environment(Workbench.self) private var bench
     let picture: Picture
     @State private var live: CGRect?
-    private var colour: Color { picture.scan?.roll.kind == .document ? .onPaper : .white }
+    private var colour: Color { picture.scan?.roll.kind == .print ? .onPaper : .white }
 
     var body: some View {
         GeometryReader { space in

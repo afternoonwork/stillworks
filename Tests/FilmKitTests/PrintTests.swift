@@ -1,12 +1,12 @@
 import Testing
 @testable import FilmKit
 
-@Suite struct PageTests {
+@Suite struct PrintTests {
     static let whole = Frame(x: 0, y: 0, width: 216, height: 297)
 
     /// The glass with a lid of this brightness, darker towards the right and with a black end, and perhaps a printed page on it.
     static func glass(lid: Float, page: Frame?, paper: Float = 56000) -> FilmPreview {
-        var film = DrawnFilm(.document, width: 216, height: 297)
+        var film = DrawnFilm(.print, width: 216, height: 297)
         film.fill(0, 0, 216, 297) { x, _, _ in lid * Float(1 - 0.3 * x / 216) }
         film.fill(209, 0, 7, 297) { _, _, _ in 800 }
         if let p = page {
@@ -18,7 +18,7 @@ import Testing
         }
         return film.preview()
     }
-    static func found(_ p: FilmPreview) -> Frame { p.frames(Roll(kind: .document, empty: p.empty, base: p.empty)).frames[0] }
+    static func found(_ p: FilmPreview) -> Frame { p.frames(Roll(kind: .print, empty: p.empty, base: p.empty)).frames[0] }
 
     @Test(arguments: [Float(1500), 25000, 52000], [Frame(x: 0, y: 0, width: 148, height: 210), Frame(x: 40, y: 60, width: 100, height: 150), Frame(x: 0, y: 0, width: 105, height: 40)])
     func aPageIsFoundOnAnyLid(lid: Float, page: Frame) {
@@ -30,7 +30,7 @@ import Testing
     }
 
     @Test func withoutEdgesItIsTheWholeGlass() {
-        var letter = DrawnFilm(.document, width: 216, height: 297)
+        var letter = DrawnFilm(.print, width: 216, height: 297)
         letter.fill(0, 0, 216, 297) { x, _, _ in x < 210 ? 56000 : 25000 }
         letter.fill(25, 45, 70, 25) { _, y, _ in y.truncatingRemainder(dividingBy: 5) < 3 ? 20000 : 56000 }  // address
         letter.fill(25, 100, 160, 70) { x, y, _ in y.truncatingRemainder(dividingBy: 5) < 3 && (y < 30 || y > 38) && (y < 62 || x < 60) ? 20000 : 56000 }
@@ -42,7 +42,7 @@ import Testing
 
     @Test func aScanThatIsAlreadyBrightStaysAsItIs() {
         let raw = RawScan(width: 1, height: 1, channels: 3, values: [30000, 30000, 30000])
-        var roll = Roll(kind: .document, empty: [1, 1, 1], base: [1, 1, 1])
+        var roll = Roll(kind: .print, empty: [1, 1, 1], base: [1, 1, 1])
         #expect(roll.developed(raw, Points(), as: UInt8.self).values[0] > 170)
         roll.curved = true
         #expect(roll.developed(raw, Points(), as: UInt8.self).values[0] == 117 && raw.onLightTable(curved: true).values[0] == 117)

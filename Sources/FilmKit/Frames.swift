@@ -83,7 +83,7 @@ public struct FilmPreview: Sendable {
                 }
             }
         }
-        openings = kind == .document ? [] : Self.findOpenings(mean, raw.width, raw.height, mm, self.empty.reduce(0, +) / 3, kind)
+        openings = kind == .print ? [] : Self.findOpenings(mean, raw.width, raw.height, mm, self.empty.reduce(0, +) / 3, kind)
     }
 
     /// The brightest light in the preview, if it is bright in all colours. Clear film never is.
@@ -244,7 +244,7 @@ public struct FilmPreview: Sendable {
 
     /// The pictures on the film. wanted: their format, or nil to find it out. Half frames and panoramas are only looked for on request.
     public func frames(_ roll: Roll, wanted: FilmFormat? = nil) -> Found {
-        if kind == .document { return Found(frames: [page(roll)]) }
+        if kind == .print { return Found(frames: [sheet(roll)]) }
         if single {
             return Found(frames: [Frame(x: 0, y: 0, width: Double(raw.width) / mm, height: Double(raw.height) / mm)], format: .small)
         }
@@ -385,7 +385,7 @@ public struct FilmPreview: Sendable {
 
     /// The picture inside the scan of one frame, without film border and holder. frame: what was scanned.
     public func picture(in scan: RawScan, frame f: Frame, dpi: Double, roll: Roll, margin: Double = 0.25) -> Crop {
-        if kind == .document { return Crop() }
+        if kind == .print { return Crop() }
         let k = max(1, Int(dpi / 300)), w = (scan.width + k - 1) / k, h = (scan.height + k - 1) / k, px = dpi / Double(k) / 25.4
         let all = empty.reduce(0, +) / 3
         let o = openings.min { abs($0.x + $0.width / 2 - f.x - f.width / 2) + ($0.top...$0.bottom ~= f.y + f.height / 2 ? 0 : 1000)

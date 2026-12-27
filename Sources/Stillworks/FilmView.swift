@@ -3,7 +3,7 @@ import RollKit
 import SwiftUI
 
 /// Turns places on the glass in mm into places on the screen. The film lies on its side, as on a light table: the top of the glass is on the left.
-/// A document stands upright.
+/// A print stands upright.
 private struct Table {
     let upright: Bool
     let area: CGRect  // mm on the glass
@@ -37,7 +37,7 @@ struct FilmView: View {
     @State private var moving: (id: Picture.ID, frame: Frame)?  // while the mouse pulls
     @State private var drawn: Frame?
     @FocusState private var focused: Bool
-    private var upright: Bool { bench.roll?.kind == .document }
+    private var upright: Bool { bench.roll?.kind == .print }
 
     var body: some View {
         if let live = bench.live, let activity = bench.activity {
@@ -105,7 +105,7 @@ struct FilmView: View {
         switch bench.scanner {
         case .missing: Explanation("No scanner found", "Plug your scanner in and switch it on. Stillworks finds it by itself.")
         case .connecting(let name): Explanation("No preview yet", "Connecting to \(name)…")
-        case .ready where upright: Explanation("No preview yet", "Put the page face down on the glass, close the lid and choose Preview.")
+        case .ready where upright: Explanation("No preview yet", "Put the print face down on the glass, close the lid and choose Preview.")
         case .ready: Explanation("No preview yet", "Put the film into the holder and choose Preview.")
         case .failed(let error): explanation(error)
         }
@@ -137,7 +137,7 @@ struct FilmView: View {
     }
 }
 
-/// The scan as it arrives, from left to right as the film lies, or from the top of a document. How far it is also shows in the bar at the bottom of the window.
+/// The scan as it arrives, from left to right as the film lies, or from the top of a print. How far it is also shows in the bar at the bottom of the window.
 private struct LiveView: View {
     let live: Workbench.Live, activity: Workbench.Activity, upright: Bool
 
@@ -267,7 +267,7 @@ struct Hint: View {
 extension Desk {
     /// Moves the chosen frame by a quarter of a millimetre the way the arrow points on the screen, or moves only its right or lower side.
     func moveFrame(_ key: KeyEquivalent, resize: Bool) {
-        let step = 0.25, upright = bench.roll?.kind == .document
+        let step = 0.25, upright = bench.roll?.kind == .print
         let way: (x: Double, y: Double) = upright ? [.leftArrow: (-step, 0), .rightArrow: (step, 0), .upArrow: (0, -step), .downArrow: (0, step)][key] ?? (0, 0) : [.leftArrow: (0, -step), .rightArrow: (0, step), .upArrow: (step, 0), .downArrow: (-step, 0)][key] ?? (0, 0)
         guard let selected, bench.roll?[selected]?.wanted == true else { return }
         guard let film = bench.previewScan else { return }
@@ -289,7 +289,7 @@ extension Desk {
     func addFrame() {
         guard let film = bench.previewScan else { return }
         let width = Double(film.raw.width) / film.mm, height = Double(film.raw.height) / film.mm
-        var frame = film.kind == .document ? Frame(x: 0, y: 0, width: width, height: height) : Frame(x: width / 2 - 12, y: height / 2 - 18, width: 24, height: 36)
+        var frame = film.kind == .print ? Frame(x: 0, y: 0, width: width, height: height) : Frame(x: width / 2 - 12, y: height / 2 - 18, width: 24, height: 36)
         if let near = shown.first(where: { $0.id == selected }) ?? shown.last {
             frame = near.frame
             frame.y += frame.height + 2

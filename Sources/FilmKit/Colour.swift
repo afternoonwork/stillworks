@@ -1,8 +1,8 @@
 import Foundation
 
-/// What is scanned. A document is paper on the glass, everything else is film.
+/// What is scanned. A print is paper on the glass, everything else is film.
 public enum FilmKind: String, Codable, Sendable, CaseIterable {
-    case colour, blackWhite, slide, document
+    case colour, blackWhite, slide, print
     public var isNegative: Bool { self == .colour || self == .blackWhite }
 }
 
@@ -23,7 +23,7 @@ public struct Roll: Codable, Sendable, Equatable {
     public let empty: [Float]  // raw light without film
     public let base: [Float]  // raw light through clear film
     public var low: [Float] = [0, 0, 0], high: [Float] = [1, 1, 1]  // density range per channel, which balances the colours
-    public var curved: Bool?  // only for documents: true if the scanner's driver has already brightened the scan for the screen
+    public var curved: Bool?  // only for prints: true if the scanner's driver has already brightened the scan for the screen
 
     public init(kind: FilmKind, empty: [Float], base: [Float]) {
         (self.kind, self.empty, self.base) = (kind, empty, kind == .slide ? empty : base)
@@ -39,7 +39,7 @@ public struct Roll: Codable, Sendable, Equatable {
         func seen(_ t: Float) -> Float { t <= 0.0031308 ? 12.92 * t : 1.055 * pow(t, 1 / 2.4) - 0.055 }
         switch kind {
         case .slide: return seen(min(max((raw / base[c] - Self.slideBlack) / (Self.slideWhite - Self.slideBlack), 0), 1))
-        case .document: return curved == true ? raw / 65535 : seen(raw / 65535)  // the scanner has measured its own white
+        case .print: return curved == true ? raw / 65535 : seen(raw / 65535)  // the scanner has measured its own white
         case .colour: return (density(raw, c) - low[c]) / (high[c] - low[c])
         case .blackWhite: return density(raw, c)
         }

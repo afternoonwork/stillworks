@@ -63,15 +63,15 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
     // MARK: Scanner
 
     public var device: (any ScanDevice)? { if case .ready(let d) = scanner { d } else { nil } }
-    private var isDocument: Bool { roll?.kind == .document }
+    private var isPrint: Bool { roll?.kind == .print }
     /// The light for what is scanned now.
-    private var mainSource: Source? { device?.abilities.source(isDocument ? .glass : .film) }
+    private var mainSource: Source? { device?.abilities.source(isPrint ? .glass : .film) }
     /// A whole page at more than 600 dpi would only fill the disk.
-    public var resolutions: [Int] { (mainSource?.resolutions ?? [300, 600, 1200, 2400]).filter { $0 >= 300 && (!isDocument || $0 <= 600) } }
+    public var resolutions: [Int] { (mainSource?.resolutions ?? [300, 600, 1200, 2400]).filter { $0 >= 300 && (!isPrint || $0 <= 600) } }
     /// What this scanner can scan. Without a scanner everything can be chosen.
     public var kinds: [FilmKind] {
         guard let abilities = device?.abilities else { return FilmKind.allCases }
-        return FilmKind.allCases.filter { abilities.source($0 == .document ? .glass : .film) != nil }
+        return FilmKind.allCases.filter { abilities.source($0 == .print ? .glass : .film) != nil }
     }
     public var findsDust: Bool { device?.abilities.source(.infrared) != nil }
     /// Whether dust can be taken out with this scanner, film and resolution.
@@ -83,7 +83,7 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
     }
 
     /// The infrared scan that goes with the settings, or nil if there can be none.
-    private var infrared: (source: Source, dpi: Int)? { roll.flatMap { $0.kind == .blackWhite || $0.kind == .document ? nil : infrared(for: $0.dpi) } }
+    private var infrared: (source: Source, dpi: Int)? { roll.flatMap { $0.kind == .blackWhite || $0.kind == .print ? nil : infrared(for: $0.dpi) } }
     private func infrared(for dpi: Int) -> (source: Source, dpi: Int)? {
         guard let source = device?.abilities.source(.infrared), let film = mainSource, let fine = source.fitting(film.resolution(atLeast: dpi)) else { return nil }
         return (source, fine)
@@ -209,17 +209,17 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
     public func setKind(_ kind: FilmKind) async {
         guard canChangeKind, let old = roll?.kind, old != kind else { return }
         set(\.kind, kind)
-        if old == .document || kind == .document {  // another light, so the preview is of no use
+        if old == .print || kind == .print {  // another light, so the preview is of no use
             roll?.strips = []
             strip = nil
             undo?.removeAllActions(withTarget: self)
-            return set(\.dpi, resolutions.last { $0 <= (isDocument ? 300 : 2400) } ?? resolutions.last ?? 300)
+            return set(\.dpi, resolutions.last { $0 <= (isPrint ? 300 : 2400) } ?? resolutions.last ?? 300)
         }
         guard let s = currentStrip else { return }
         await busy(.preview) { try await showNewStrip(s.preview, dpi: s.dpi, known: nil) }
     }
 
-    /// Goes to documents with a scanner that has no light for film, and to film with one that scans nothing else.
+    /// Goes to prints with a scanner that has no light for film, and to film with one that scans nothing else.
     private func fitKind() {
         guard device != nil, mainSource == nil, let kind = kinds.first else { return }
         Task { await setKind(kind) }
@@ -353,15 +353,15 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
         await busy(.preview) {
             guard let folder else { return }
             guard let source = mainSource else { throw noLight }
-            let name = folder.freeName("preview-") + ".tif", dpi = source.resolution(atLeast: isDocument ? 100 : 300)
-            let curved = isDocument && !source.straight
+            let name = folder.freeName("preview-") + ".tif", dpi = source.resolution(atLeast: isPrint ? 100 : 300)
+            let curved = isPrint && !source.straight
             _ = try await scan(source, dpi, nil, to: folder.file(name)) { try $0.onLightTable(curved: curved).image() }
             activity?.progress = nil
             try await showNewStrip(name, dpi: Double(dpi), known: roll?.strips.last?.base, curved: curved)  // the same film, perhaps with more of it in view
         }
     }
 
-    private var noLight: ScanError { device == nil ? .notFound : .notAvailable(isDocument ? "documents" : "film") }
+    private var noLight: ScanError { device == nil ? .notFound : .notAvailable(isPrint ? "prints" : "film") }
 
     /// Reads a preview as a new strip and finds its pictures.
     private func showNewStrip(_ name: String, dpi: Double, known: [Float]?, curved: Bool = false) async throws {

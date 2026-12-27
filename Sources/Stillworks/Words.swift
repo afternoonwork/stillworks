@@ -12,7 +12,7 @@ extension FilmKind {
         case .colour: "Colour negative"
         case .blackWhite: "Black and white negative"
         case .slide: "Slide"
-        case .document: "Document"
+        case .print: "Print"
         }
     }
 }
@@ -89,7 +89,7 @@ private func scanExplanation(_ e: ScanError) -> Explanation {
     case .needsFirmware: Explanation("This scanner cannot be used yet", "It needs a firmware file from its maker, and Stillworks cannot load one.")
     case .nothingUsable: Explanation("This scanner cannot be used", "It answers, but its driver offers no way of scanning that Stillworks understands.")
     case .notAvailable("film"): Explanation("This scanner cannot scan film", "It has no light for film.")
-    case .notAvailable("documents"): Explanation("This scanner cannot scan documents", "It only takes film.")
+    case .notAvailable("prints"): Explanation("This scanner cannot scan prints", "It only takes film.")
     case .notAvailable: Explanation("The scanner cannot use these settings", "Choose another resolution, then try again.")
     case .exists: Explanation("A file with this name already exists", "Nothing was replaced. Choose another name or folder.")
     case .otherScanRunning: Explanation("A scan is still running", "Wait until it is done or stop it.")
