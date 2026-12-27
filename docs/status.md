@@ -39,4 +39,8 @@
 - Step 5: 8-bit and odd resolutions, measurement without film, "Test my scanner".
 
 ## To consider, not decided
+- More drivers for prints, by SANE's data and source code, none tried:
+  - Fit as they are: `epsonds` (46 Epsons, about 11 with a glass; it names the glass only where there is one, feeders would be refused after connecting), `hp` (4), `rts8891` (3, one of them works only with one of its two sensors), `umax1220u` (3), `mustek_usb` (4), `sm3840` (2).
+  - Need a new word in `Words`: `sm3600` (6, says "color").
+  - Not usable: `artec_eplus48u` (8), needs a firmware file from the maker.
 - Real document scanning: PDF, several pages in one file, text recognition, straightening. Only then would "Document" be the right name.
