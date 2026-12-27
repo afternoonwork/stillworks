@@ -10,6 +10,7 @@ public actor Darkroom {
 
     /// The picture for the screen, or in full size if `full`. crop: false shows the film border too.
     func image(_ picture: Picture, in folder: RollFolder, full: Bool = false, cropped: Bool = true) throws -> CGImage? {
+        try Task.checkCancellation()  // a roll that was closed meanwhile would keep the next one waiting
         guard let scan = picture.scan, let file = picture.file else { return nil }
         let url = folder.file(file), raw = full ? try RawScan.read(url).scan : try copy(url)
         return try scan.roll.developed(raw, scan.points, look: picture.look, crop: cropped ? picture.crop ?? scan.crop : Crop(), as: UInt8.self).image()
