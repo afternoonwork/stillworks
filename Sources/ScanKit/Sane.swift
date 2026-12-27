@@ -17,7 +17,7 @@ public struct Sane: Sendable {
         try "\(driver)\n".write(to: configuration.appendingPathComponent("dll.conf"), atomically: true, encoding: .utf8)
         let own = configuration.appendingPathComponent("\(driver).conf")
         switch driver {
-        case "epson", "epson2":  // by default they also search the network and SCSI
+        case "epson", "epson2", "epsonds", "hp":  // by default they also search the network or SCSI
             try (usb.map { String(format: "usb 0x%04x 0x%04x\n", $0.vendor, $0.product) } ?? "usb\n").write(to: own, atomically: true, encoding: .utf8)
         case "pixma":
             try "networking=no\n".write(to: own, atomically: true, encoding: .utf8)
@@ -64,10 +64,10 @@ public struct Sane: Sendable {
         return list
     }
 
-    /// What an ended scanimage meant. Two drivers crash when their scanner is not there, instead of saying so.
+    /// What an ended scanimage meant. Some drivers crash when their scanner is not there, instead of saying so.
     func error(_ p: Process, _ text: String) -> ScanError {
         let crashed = p.terminationReason == .uncaughtSignal && p.terminationStatus == SIGSEGV
-        return crashed && ["hp3900", "niash"].contains(driver) && !text.contains("Progress") ? .notFound : .from(text)
+        return crashed && ["hp3900", "niash", "sm3840"].contains(driver) && !text.contains("Progress") ? .notFound : .from(text)
     }
 
     /// Asks the driver, step by step, what the scanner can do.
@@ -99,8 +99,9 @@ public struct Sane: Sendable {
             }
             let plain = Words.untouched(now)
             arguments += plain.arguments
+            if driver == "niash" { arguments.append(Words.niashCurve) }
             guard let source = Source(light: light, arguments: arguments, options: now, bits: bits,
-                                      straight: plain.straight || (Words.straightAt16.contains(driver) && bits == 16)) else { return }
+                                      straight: plain.straight || Words.alwaysStraight.contains(driver) || (Words.straightAt16.contains(driver) && bits == 16)) else { return }
             found.append(source)
         }
         if Words.filmOnly.contains(driver) {

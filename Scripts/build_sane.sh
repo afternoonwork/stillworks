@@ -11,7 +11,7 @@ if [ $# = 0 ]; then
   exit
 fi
 ARCH="$1"
-DRIVERS="pixma genesys epson2 epson plustek avision coolscan2 coolscan3 pieusb hp5590 gt68xx xerox_mfp hp3900 niash test"
+DRIVERS="pixma genesys epson2 epson plustek avision coolscan2 coolscan3 pieusb hp5590 gt68xx xerox_mfp hp3900 niash hp mustek_usb umax1220u rts8891 sm3840 sm3600 epsonds test"
 WORK="$(mktemp -d)"  # libtool breaks on spaces in the project's path
 trap 'echo "build folder: $WORK"' ERR
 P="$WORK/prefix"; JOBS="$(sysctl -n hw.ncpu)"

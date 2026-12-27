@@ -35,13 +35,19 @@ enum Words {
     static let filmOnly: Set<String> = ["coolscan2", "coolscan3", "pieusb"]
 
     /// These drivers use a brightness curve only for 8 bits.
-    static let straightAt16: Set<String> = ["pixma", "genesys", "hp3900"]
+    static let straightAt16: Set<String> = ["pixma", "genesys", "hp3900", "sm3840"]
+    /// These use none at all.
+    static let alwaysStraight: Set<String> = ["mustek_usb", "sm3600"]
+
+    /// niash brightens with a gamma of 1.6 unless told otherwise. This is the usual 2.2, in 12 bits.
+    static let niashCurve = "--gamma-table=" + [0, 4, 16, 64, 128, 256, 512, 1024, 2048, 3072, 4095]
+        .map { "[\($0)]\(Int((255 * pow(Double($0) / 4095, 1 / 2.2)).rounded()))" }.joined(separator: "-")
 
     /// Several names for film, the plainest first: positive film is never turned into a picture by the driver.
     static let film = ["Transparency Unit", "Transparency Adapter", "Transparency", "TMA Slides"]
     static let infraredSource = ["Transparency Adapter Infrared"]
     static let glass = ["Flatbed", "Normal"]
-    static let colour = ["48 bits color", "Color (48 bits)", "Color"]
+    static let colour = ["48 bits color", "Color (48 bits)", "Color", "color"]
 
     /// Settings that keep the driver from changing brightness or colours.
     static func untouched(_ options: [Option]) -> (arguments: [String], straight: Bool) {
