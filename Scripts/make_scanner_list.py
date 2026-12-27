@@ -7,8 +7,9 @@ import re
 import sys
 from pathlib import Path
 
-DRIVERS = ["pixma", "genesys", "epson2", "epson", "plustek", "avision", "coolscan3", "coolscan2", "pieusb", "hp5590", "gt68xx", "xerox_mfp", "hp3900", "niash"]  # best one first
+DRIVERS = ["pixma", "genesys", "epson2", "epson", "plustek", "avision", "coolscan3", "coolscan2", "pieusb", "hp5590", "gt68xx", "xerox_mfp", "hp3900", "niash", "hp", "mustek_usb", "umax1220u", "rts8891", "sm3840", "sm3600", "epsonds"]  # best one first
 LEVEL = {"complete": "expected", "good": "expected", "basic": "limited", "minimal": "limited"}
+GLASS = re.compile(r"DS-16\d\d|EW-052|ET-|L3150|XP-2")  # the scanners of epsonds with a glass; all its others only feed sheets, which Stillworks cannot use
 ORDER = ["tested", "confirmed", "expected", "limited", "unsupported"]
 FILM = re.compile(r"transparen|\btpu\b|\btpa\b|\btma\b|slides?\b|negatives?\b|infrared", re.I)
 NO_FILM = re.compile(r"(uta|tpu|tpa|tma|transparen\w*|film|slides?)[^.;]*not (yet )?support", re.I)
@@ -45,6 +46,10 @@ def read(folder):
             yield entry
 
 
+def usable(e):
+    return e["driver"] in DRIVERS and (e["driver"] != "epsonds" or bool(GLASS.search(e["model"])))
+
+
 def clean(e):
     name = e["model"]
     for maker in (e["maker"], "Reflecta"):
@@ -64,7 +69,7 @@ def main(source):
     out = []
     for (vendor, product), entries in sorted(by_usb.items()):
         def rank(e):
-            level = LEVEL.get(e["status"], "unsupported") if e["driver"] in DRIVERS else "unsupported"
+            level = LEVEL.get(e["status"], "unsupported") if usable(e) else "unsupported"
             return ORDER.index(level), DRIVERS.index(e["driver"]) if e["driver"] in DRIVERS else 99
         best = min(entries, key=rank)
         level = ORDER[rank(best)[0]]
@@ -75,7 +80,7 @@ def main(source):
         if level == "unsupported":
             if any("damage" in e["note"].lower() for e in entries):
                 reason = "damage"
-            elif best["driver"] not in DRIVERS and best["status"] in LEVEL:
+            elif not usable(best) and best["status"] in LEVEL:
                 reason = "noDriver"
             else:
                 reason = "untested" if any(e["status"] == "untested" for e in entries) else "unsupported"

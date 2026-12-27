@@ -150,7 +150,29 @@ let hasSane = FileManager.default.isExecutableFile(atPath: Files.sane.appendingP
             --resolution 75|150|300|600dpi [75]
             --mode Color|Gray|Lineart [Color]
         """ }
-        #expect(niash.sources.count == 1 && niash.source(.glass)?.arguments == ["--mode=Color"] && niash.source(.glass)?.straight == false)
+        #expect(niash.sources.count == 1 && niash.source(.glass)?.arguments == ["--mode=Color", Words.niashCurve] && niash.source(.glass)?.straight == false)
+    }
+
+    @Test func oldFlatbeds() throws {
+        for (driver, options, arguments, straight) in [
+            ("hp", "--mode Lineart|Grayscale|Color [Color]\n--depth 8|10|12 [8]\n--source Normal|ADF|XPA [Normal]", ["--source=Normal", "--mode=Color", "--depth=12"], false),
+            ("mustek_usb", "--mode Color|Gray|Lineart [Color]", ["--mode=Color"], true),
+            ("umax1220u", "", [], false),
+            ("rts8891", "--mode Color|Gray|Lineart [Color]", ["--mode=Color"], false),
+            ("sm3840", "--mode Gray|Color|Lineart|Halftone [Color]\n--depth 8|16 [8]", ["--mode=Color", "--depth=16"], true),
+            ("sm3600", "--mode color|gray|lineart|halftone [color]", ["--mode=color"], true),
+            ("epsonds", "--mode Lineart|Gray|Color [Lineart]\n--depth 1|8 [8]\n--source Flatbed|ADF Front|ADF Duplex [Flatbed]", ["--source=Flatbed", "--mode=Color", "--depth=8"], false),
+        ] {
+            let a = try ask(driver) { _ in options.split(separator: "\n").map { "    \($0)\n" }.joined() + "    --resolution 75|150|300|600dpi [75]\n" + area }
+            let glass = try #require(a.source(.glass), "\(driver)")
+            #expect(a.sources.count == 1 && glass.arguments == arguments && glass.straight == straight, "\(driver): \(glass.arguments)")
+        }
+    }
+
+    @Test func aFeederWithoutGlassIsRefused() {
+        #expect(throws: ScanError.nothingUsable) {
+            try ask("epsonds") { _ in "    --mode Lineart|Gray|Color [Lineart]\n    --source ADF Front|ADF Duplex [ADF Front]\n    --resolution 75|300dpi [75]\n" + area }
+        }
     }
 
     @Test func epsonFlatbedShowsTheDepthOnlyInColour() throws {
@@ -236,8 +258,8 @@ let hasSane = FileManager.default.isExecutableFile(atPath: Files.sane.appendingP
 
 /// The whole way through the real scanimage, with SANE's pretend scanner.
 @Suite(.serialized, .enabled(if: hasSane)) struct PretendScanner {
-    @Test(arguments: ["xerox_mfp", "hp3900", "niash"]) func aMissingScannerIsNotFound(_ driver: String) throws {
-        let sane = try Sane(driver: driver)
+    @Test(arguments: ["xerox_mfp", "hp3900", "niash", "hp", "mustek_usb", "umax1220u", "rts8891", "sm3840", "sm3600", "epsonds"]) func aMissingScannerIsNotFound(_ driver: String) throws {
+        let sane = try Sane(driver: driver, usb: USBNumber(vendor: 0x04b8, product: 0xffff))
         defer { sane.cleanUp() }
         #expect(throws: ScanError.notFound) { try sane.options() }
     }
