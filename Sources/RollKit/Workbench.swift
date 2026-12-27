@@ -65,6 +65,20 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
     private var filmSource: Source? { device?.abilities.source(.film) }
     public var resolutions: [Int] { (filmSource?.resolutions ?? [300, 600, 1200, 2400]).filter { $0 >= 300 } }
     public var findsDust: Bool { device?.abilities.source(.infrared) != nil }
+    /// Whether dust can be taken out with this scanner, film and resolution.
+    public var canRemoveDust: Bool { infrared != nil }
+    /// The next finer resolution at which this scanner finds dust, or else the finest one.
+    public var dustResolution: Int? {
+        let fit = resolutions.filter { infrared(for: $0) != nil }
+        return fit.first { $0 >= roll?.dpi ?? 0 } ?? fit.last
+    }
+
+    /// The infrared scan that goes with the settings, or nil if there can be none.
+    private var infrared: (source: Source, dpi: Int)? { roll.flatMap { $0.kind == .blackWhite ? nil : infrared(for: $0.dpi) } }
+    private func infrared(for dpi: Int) -> (source: Source, dpi: Int)? {
+        guard let source = device?.abilities.source(.infrared), let film = filmSource, let fine = source.fitting(film.resolution(atLeast: dpi)) else { return nil }
+        return (source, fine)
+    }
 
     /// Connects whenever a scanner is plugged in, as long as this runs.
     public func watchScanners() async {
@@ -352,7 +366,7 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
         await busy(.picture) {
             guard let folder, let roll, let previewScan, let colours = colours() else { throw FilmError.noClearFilm }
             guard let source = filmSource else { throw ScanError.notFound }
-            let infrared = roll.dust && roll.kind != .blackWhite ? device?.abilities.source(.infrared) : nil, wanted = toScan, start = Date.now
+            let infrared = roll.dust ? infrared : nil, wanted = toScan, start = Date.now
             for (n, picture) in wanted.enumerated() {
                 if stopped { throw ScanError.cancelled }
                 let ends = n == 0 ? nil : start + Date.now.timeIntervalSince(start) / Double(n) * Double(wanted.count)
@@ -372,17 +386,17 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
                                 crop: previewScan.picture(in: raw, frame: frame, dpi: Double(dpi), roll: own))
                 }, for: picture.id)
 
-                guard let infrared, let fine = infrared.fitting(dpi) else { continue }
+                guard let infrared else { continue }
                 if stopped { throw ScanError.cancelled }
                 activity = Activity(step: .infrared, number: n + 1, count: wanted.count, ends: ends)
-                _ = try await scan(infrared, fine, area, to: folder.file(name + "-infrared.tif"))
+                _ = try await scan(infrared.source, infrared.dpi, area, to: folder.file(name + "-infrared.tif"))
                 activity = Activity(step: .dust, number: n + 1, count: wanted.count, ends: ends)
                 guard var done = self.roll?[picture.id]?.scan else { continue }
                 done.infrared = name + "-infrared.tif"
                 do {
                     try await offMain {
                         let raw = try RawScan.read(folder.file(name + ".tif")).scan, dark = try RawScan.read(folder.file(name + "-infrared.tif")).scan
-                        try Dust(cleaning: raw, infrared: dark, dpi: dpi, infraredDpi: fine).scan.write(folder.file(name + "-clean.tif"), dpi: Double(dpi), raw: true)
+                        try Dust(cleaning: raw, infrared: dark, dpi: dpi, infraredDpi: infrared.dpi).scan.write(folder.file(name + "-clean.tif"), dpi: Double(dpi), raw: true)
                     }
                     done.clean = name + "-clean.tif"
                 } catch FilmError.tooLittleDust { done.dustLeft = .tooLittle } catch FilmError.noMatch { done.dustLeft = .noMatch }

@@ -32,10 +32,11 @@ struct FilmPanel: View {
                     Picker("Resolution", selection: Binding { roll.dpi } set: { bench.set(\.dpi, $0) }) {
                         ForEach(Array(Set(bench.resolutions + [roll.dpi])).sorted(), id: \.self) { Text("\($0.formatted(.number.grouping(.never))) dpi").tag($0) }
                     }
-                    Toggle("Remove dust", isOn: Binding { roll.dust && roll.kind != .blackWhite && bench.findsDust } set: { bench.set(\.dust, $0) })
-                        .disabled(roll.kind == .blackWhite || !bench.findsDust)
+                    Toggle("Remove dust", isOn: Binding { roll.dust && bench.canRemoveDust } set: { bench.set(\.dust, $0) })
+                        .disabled(!bench.canRemoveDust)
                     if roll.kind == .blackWhite { note("Not possible with black and white film, because its silver blocks the infrared light that finds dust. For black and white film developed in colour chemistry (C-41), choose Colour negative.") }
                     else if bench.device != nil && !bench.findsDust { note("Not possible with this scanner. It has no infrared light to find dust.") }
+                    else if !bench.canRemoveDust, let dpi = bench.dustResolution { note("Not possible at this resolution. Choose \(dpi.formatted(.number.grouping(.never))) dpi to remove dust.") }
                 }
                 if let strip = bench.currentStrip {
                     Section("Clear film") {

@@ -33,7 +33,7 @@ extension Workbench.Activity {
         return switch step {
         case .preview: "Making the preview…"
         case .picture: "Scanning picture \(number) of \(count)…"
-        case .infrared: "Looking for dust on picture \(number) of \(count)…"
+        case .infrared: "Infrared scan for dust, picture \(number) of \(count)…"
         case .dust: "Removing dust…"
         case .export: "Exporting picture \(number) of \(count)…"
         }
