@@ -26,10 +26,10 @@ public struct Picture: Codable, Sendable, Equatable, Identifiable {
     public var dustOut = true
     var exported: Finish?  // as it was when it was last exported
     struct Finish: Codable, Sendable, Equatable { var file: String, look: Look, crop: Crop?, dustOut: Bool }
-    /// 35mm film runs across the camera, so its pictures lie on their side on the glass and start turned.
-    public init(frame: Frame) {
+    /// 35mm film runs across the camera, so its pictures lie on their side on the glass and start turned. Documents lie upright.
+    public init(frame: Frame, kind: FilmKind) {
         self.frame = frame
-        look.turns = frame.height > 1.2 * frame.width ? 3 : 0
+        look.turns = kind != .document && frame.height > 1.2 * frame.width ? 3 : 0
     }
 
     /// The file to develop from.
@@ -40,7 +40,7 @@ public struct Picture: Codable, Sendable, Equatable, Identifiable {
     public var isUnsaved: Bool { finish != exported && scan != nil }
 }
 
-/// The film that was in the holder at one time.
+/// The film that was in the holder at one time, or the document that was on the glass.
 public struct Strip: Codable, Sendable, Equatable, Identifiable {
     public var id = UUID()
     public var preview: String
@@ -49,6 +49,7 @@ public struct Strip: Codable, Sendable, Equatable, Identifiable {
     public var base: [Float]?  // nil while no clear film was found
     public var format: FilmFormat?
     public var hidden = false
+    public var curved: Bool?  // see Roll
     public var pictures: [Picture] = []
 }
 

@@ -12,33 +12,37 @@ struct FilmPanel: View {
         Form {
             Section("Scanner") { ScannerStatus() }
             if let roll = bench.roll {
-                Section("Film") {
+                let paper = roll.kind == .document
+                Section("Original") {
                     Picker("Type", selection: Binding { roll.kind } set: { kind in Task { await bench.setKind(kind) } }) {
-                        ForEach(FilmKind.allCases, id: \.self) { Text($0.name).tag($0) }
+                        ForEach(bench.kinds.contains(roll.kind) ? bench.kinds : [roll.kind], id: \.self) { Text($0.name).tag($0) }
                     }.disabled(!bench.canChangeKind).help("Can be changed until the first picture is scanned")
-                    Picker("Format", selection: Binding { roll.format } set: { bench.findFrames($0) }) {
-                        if let found = bench.currentStrip?.format, roll.format == nil { Text("Auto: \(found.name)").tag(FilmFormat?.none) } else { Text("Auto").tag(FilmFormat?.none) }
-                        Divider()
-                        ForEach(FilmFormat.allCases, id: \.self) { Text($0.name).tag(FilmFormat?.some($0)) }
+                    if !paper {
+                        Picker("Format", selection: Binding { roll.format } set: { bench.findFrames($0) }) {
+                            if let found = bench.currentStrip?.format, roll.format == nil { Text("Auto: \(found.name)").tag(FilmFormat?.none) } else { Text("Auto").tag(FilmFormat?.none) }
+                            Divider()
+                            ForEach(FilmFormat.allCases, id: \.self) { Text($0.name).tag(FilmFormat?.some($0)) }
+                        }
                     }
                     if roll.strips.count > 1 {
-                        Picker("Strip", selection: Binding { bench.strip } set: { id in if let id { desk.selected = nil; Task { await bench.choose(id) } } }) {
+                        Picker(paper ? "Page" : "Strip", selection: Binding { bench.strip } set: { id in if let id { desk.selected = nil; Task { await bench.choose(id) } } }) {
                             ForEach(Array(roll.strips.enumerated()), id: \.element.id) { Text("\($0 + 1)").tag(Strip.ID?.some($1.id)) }
                         }
                     }
-                    Toggle("Show as negative", isOn: $desk.asNegative)
+                    if !paper { Toggle("Show as negative", isOn: $desk.asNegative) }
                 }
                 Section("Scan") {
                     Picker("Resolution", selection: Binding { roll.dpi } set: { bench.set(\.dpi, $0) }) {
                         ForEach(Array(Set(bench.resolutions + [roll.dpi])).sorted(), id: \.self) { Text("\($0.formatted(.number.grouping(.never))) dpi").tag($0) }
                     }
-                    Toggle("Remove dust", isOn: Binding { roll.dust && bench.canRemoveDust } set: { bench.set(\.dust, $0) })
-                        .disabled(!bench.canRemoveDust)
-                    if roll.kind == .blackWhite { note("Not possible with black and white film, because its silver blocks the infrared light that finds dust. For black and white film developed in colour chemistry (C-41), choose Colour negative.") }
-                    else if bench.device != nil && !bench.findsDust { note("Not possible with this scanner. It has no infrared light to find dust.") }
-                    else if !bench.canRemoveDust, let dpi = bench.dustResolution { note("Not possible at this resolution. Choose \(dpi.formatted(.number.grouping(.never))) dpi to remove dust.") }
+                    if !paper {
+                        Toggle("Remove dust", isOn: Binding { roll.dust && bench.canRemoveDust } set: { bench.set(\.dust, $0) }).disabled(!bench.canRemoveDust)
+                        if roll.kind == .blackWhite { note("Not possible with black and white film, because its silver blocks the infrared light that finds dust. For black and white film developed in colour chemistry (C-41), choose Colour negative.") }
+                        else if bench.device != nil && !bench.findsDust { note("Not possible with this scanner. It has no infrared light to find dust.") }
+                        else if !bench.canRemoveDust, let dpi = bench.dustResolution { note("Not possible at this resolution. Choose \(dpi.formatted(.number.grouping(.never))) dpi to remove dust.") }
+                    }
                 }
-                if let strip = bench.currentStrip {
+                if let strip = bench.currentStrip, !paper {
                     Section("Clear film") {
                         if bench.previewScan?.single == true && roll.kind != .slide {
                             note("This scanner sees one picture at a time. For the best colours, preview a blank piece of the film first.")
@@ -91,7 +95,7 @@ struct PicturePanel: View {
                 }
                 Section {
                     Button("Apply to All Pictures") { desk.useForAll() }.help("Copies light and colour to all scanned pictures. Rotation and crop stay as they are.").disabled(desk.shown.count < 2)
-                    Button("Reset Picture") { desk.startOver() }.disabled(picture.look == Picture(frame: scan.frame).look && picture.crop == nil)
+                    Button("Reset Picture") { desk.startOver() }.disabled(picture.look == Picture(frame: scan.frame, kind: scan.roll.kind).look && picture.crop == nil)
                 }
             }
         }.formStyle(.grouped)
@@ -146,5 +150,5 @@ extension Desk {
         }, String(localized: "Apply to All Pictures"))
     }
 
-    func startOver() { change("Reset Picture") { $0.look = Picture(frame: $0.scan?.frame ?? $0.frame).look; $0.crop = nil } }
+    func startOver() { change("Reset Picture") { if let scan = $0.scan { $0.look = Picture(frame: scan.frame, kind: scan.roll.kind).look }; $0.crop = nil } }
 }

@@ -80,11 +80,11 @@ extension RawScan {
                        values: y.flatMap { values[($0 * width + x.lowerBound) * channels..<($0 * width + x.upperBound) * channels] })
     }
 
-    /// The raw scan as it looks on a light table.
-    public func onLightTable() -> Raster<UInt8> {
+    /// The raw scan as it looks on a light table. curved: it is already brightened for the screen.
+    public func onLightTable(curved: Bool = false) -> Raster<UInt8> {
         let table = (0...255).map { (i: Int) -> UInt8 in
             let t = Double(i) / 255, light = t <= 0.0031308 ? 12.92 * t : 1.055 * pow(t, 1 / 2.4) - 0.055
-            return UInt8(255 * light + 0.5)
+            return curved ? UInt8(i) : UInt8(255 * light + 0.5)
         }
         return Raster<UInt8>(width: width, height: height, channels: channels, values: values.map { table[Int($0 >> 8)] })
     }

@@ -114,6 +114,20 @@ let hasSane = FileManager.default.isExecutableFile(atPath: Files.sane.appendingP
         #expect(film.resolutions == [900, 1800, 3600, 7200] && film.bits == 16 && film.width == 36)
     }
 
+    @Test func scannersWithoutFilmLight() throws {
+        for (driver, source, depth, straight) in [("genesys", "Flatbed", "8|16", true), ("plustek", "Normal", "8|16", false), ("avision", "Normal", "8", false)] {
+            let a = try ask(driver) { _ in """
+                --mode Lineart|Gray|Color [Gray]
+                --source \(source) [\(source)]
+                --depth \(depth) [8]
+                --resolution 75|150|300|600|1200dpi [75]
+            \(area)
+            """ }
+            let glass = try #require(a.source(.glass))
+            #expect(a.sources.count == 1 && glass.arguments.starts(with: ["--source=\(source)", "--mode=Color"]) && glass.straight == straight)
+        }
+    }
+
     @Test func epsonFlatbedShowsTheDepthOnlyInColour() throws {
         let a = try ask("epson2") { set in """
             --mode Lineart|Gray|Color [Lineart]

@@ -1,6 +1,6 @@
 # Stillworks
 
-A Mac app that brings old film scanners back to work: it finds the scanner, scans 35mm and medium format film, and turns negatives into finished pictures.
+A Mac app that brings old film scanners back to work: it finds the scanner, scans 35mm and medium format film, and turns negatives into finished pictures. It also scans single pages from the glass, with scanners that have no light for film too.
 
 **State:** in development, nothing to download yet. The app runs from the preview to finished pictures and was used with one real scanner. What is tested and what is not: `docs/status.md`. Our targets for speed, usability and compliance: `docs/quality.md`.
 

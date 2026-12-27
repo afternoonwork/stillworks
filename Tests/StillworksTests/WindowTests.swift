@@ -145,6 +145,42 @@ import Testing
         #expect(desk.leave())
     }
 
+    /// STILLWORKS_GLASS=<scan.tif> uses a real scan of the glass.
+    @Test func aDocument() async throws {
+        defer { window.close() }
+        var glass = RawScan(width: 1276, height: 1754, channels: 3, values: [UInt16](repeating: 25000, count: 1276 * 1754 * 3))
+        for y in 0..<1240 { for x in 0..<874 { for c in 0..<3 { glass[x, y, c] = y > 150 && y < 1000 && y % 40 < 12 && x > 100 && x < 700 - y / 3 ? 4000 : 57000 } } }
+        if let path = ProcessInfo.processInfo.environment["STILLWORKS_GLASS"] { glass = try RawScan.read(URL(fileURLWithPath: path)).scan }
+        let bench = Workbench(device: RecordedScanner(film: Self.drawn(), glass: glass, dpi: 150, seconds: 3)), desk = Desk(bench: bench, place: home)
+        window.contentViewController = NSHostingController(rootView: MainWindow().environment(desk).environment(bench).tint(.accent))
+        window.setContentSize(NSSize(width: 1280, height: 800))
+        desk.begin()
+        await bench.setKind(.document)
+        try await look("40-document-start")
+        let preview = Task { await bench.preview() }
+        try await until { bench.live.map { $0.share > 0.4 } == true }
+        try await look("41-document-live")
+        await preview.value
+        let page = try #require(desk.shown.first)
+        #expect(bench.problem == nil && desk.shown.count == 1)
+        try await until { bench.images.count == 1 }
+        desk.selected = page.id
+        try await look("42-document-page")
+        desk.moveFrame(.leftArrow, resize: true)
+        desk.moveFrame(.upArrow, resize: true)
+        let smaller = try #require(bench.roll?[page.id]).frame  // the right and lower side came inwards
+        #expect(abs(page.frame.width - smaller.width - 0.25) < 1e-9 && abs(page.frame.height - smaller.height - 0.25) < 1e-9 && smaller.x == page.frame.x)
+        await desk.scan()
+        #expect(desk.mode == .pictures && bench.problem == nil && !bench.unsaved.isEmpty)
+        try await look("43-document-scan")
+        desk.startOver()
+        #expect(bench.roll?[page.id]?.look.turns == 0)
+        desk.exporting = true
+        try await look("44-document-export")
+        desk.exporting = false
+        try await until { window.attachedSheet == nil }
+    }
+
     @Test func arrowsAndErrors() async throws {
         defer { window.close() }
         desk.step(1)

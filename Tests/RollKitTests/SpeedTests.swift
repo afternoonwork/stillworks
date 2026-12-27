@@ -48,7 +48,7 @@ import Testing
         for i in 1...count {
             let file = String(format: "%02d.tif", i), frame = Frame(x: 0, y: 0, width: w, height: h)
             if i > 1 { try FileManager.default.copyItem(at: folder.file("01.tif"), to: folder.file(file)) }
-            var picture = Picture(frame: frame)
+            var picture = Picture(frame: frame, kind: .colour)
             picture.scan = Scan(file: file, dpi: Int(dpi), frame: frame, roll: colours, points: colours.points(small), crop: Crop())
             strip.pictures.append(picture)
         }

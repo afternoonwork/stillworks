@@ -17,7 +17,10 @@
   - `Scripts/build_app.sh` makes one app for both processors. Started on Intel in English, German, French and Japanese.
   - The packed app was used with the 8800F: found it, made the preview, scanned three 6x6 pictures with dust removal. Results and targets: `docs/quality.md`.
 
+- Documents: one page from the glass, 300 or 600 dpi, also with scanners that have no light for film. Tried with one real page on the 8800F, everything else is drawn: white, grey and black lids, a page in the corner or free on the glass, A4 over nearly all of it.
+
 ## Known limits
+- White paper on a white lid may show no edge, then the whole glass is scanned. A crooked page is framed but not straightened.
 - An opening filled with night slides from end to end shows no edges and is not found. Its frames must be drawn by hand.
 - Film must run along the long side of the glass. Bare film finds its frames only with its sprocket holes at the sides.
 - Panoramas of 65 mm are drawn from data sheets only and never tested.
@@ -27,7 +30,7 @@
 
 ## Not tested
 - Film scanners: only a drawn picture was used.
-- Any other scanner. A real scanner on Apple silicon. The words of the drivers other than pixma.
+- Any other scanner, so also none without a film light. A real scanner on Apple silicon. The words of the drivers other than pixma.
 - Unplugging during a scan.
 - The waiting for a scanner that was just switched on.
 - A real VoiceOver user, and somebody who works with the keys only.

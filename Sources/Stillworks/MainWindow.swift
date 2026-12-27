@@ -55,7 +55,7 @@ private struct MainButtons: View {
         if desk.mode == .film {
             let count = bench.toScan.count
             Button("Preview") { Task { await bench.preview() } }
-                .help("Scan all the film quickly and find the pictures")
+                .help(bench.roll?.kind == .document ? "Scan the glass quickly and find the page" : "Scan all the film quickly and find the pictures")
                 .disabled(bench.activity != nil || bench.device == nil)
             Button(count == 0 ? "Scan Pictures" : count == 1 ? "Scan 1 Picture" : "Scan \(count) Pictures") { Task { await desk.scan() } }
                 .buttonStyle(.borderedProminent).tint(.button)
@@ -147,9 +147,10 @@ private struct ExportSheet: View {
     private var chosen: [Picture] { all ? desk.shown : desk.shown.filter { $0.id == desk.selected } }
     private var kinds: Export {
         var kinds = Export()
-        (kinds.jpeg, kinds.tiff, kinds.raw, kinds.infrared) = (jpeg, tiff, raw, infrared && hasInfrared)
+        (kinds.jpeg, kinds.tiff, kinds.raw, kinds.infrared) = (jpeg, tiff, raw && !paper, infrared && hasInfrared)
         return kinds
     }
+    private var paper: Bool { bench.roll?.kind == .document }
     private var hasInfrared: Bool { chosen.contains { $0.scan?.infrared != nil } }
 
     var body: some View {
@@ -165,13 +166,13 @@ private struct ExportSheet: View {
                 Toggle("JPEG, for sharing and printing", isOn: $jpeg)
                 Toggle("16-bit TIFF, for editing", isOn: $tiff)
             }
-            VStack(alignment: .leading, spacing: 8) {
+            if !paper { VStack(alignment: .leading, spacing: 8) {
                 Text("For other film apps").font(.headline)
                 Toggle("Raw scan, with dust and film border", isOn: $raw)
                 Toggle("Infrared scan (experimental)", isOn: Binding { infrared && hasInfrared } set: { infrared = $0 }).disabled(!hasInfrared)
                 Text(hasInfrared ? "The infrared scan shows only the dust. It is slightly larger than the raw scan, so the other app must align the two." : "There is no infrared scan here. It is only made if “Remove dust” is on while scanning.")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            }
+            } }
             LabeledContent("File name") { TextField("File name", text: $desk.name).labelsHidden() }
             HStack {
                 Spacer()
