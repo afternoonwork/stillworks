@@ -108,11 +108,25 @@ private struct ActivityBar: View {
         HStack(spacing: 12) {
             Text(activity.text).monospacedDigit()
             if let ends = activity.ends { Text("about \(max(1, Int((ends.timeIntervalSinceNow / 60).rounded()))) min left").monospacedDigit().foregroundStyle(.secondary) }
-            ProgressView(value: activity.progress).progressViewStyle(.linear)
+            if let done = activity.progress { SmoothBar(done: done) } else { ProgressView().progressViewStyle(.linear) }
             Button("Stop") { bench.stop() }.disabled(activity.stopping)
         }
         .padding(.horizontal, 16).padding(.vertical, 10)
         .background(.bar)
+    }
+}
+
+/// Glides from value to value, where the system's bar jumps ten times a second.
+private struct SmoothBar: View {
+    let done: Double
+
+    var body: some View {
+        GeometryReader { space in
+            Capsule().fill(.quaternary)
+            Capsule().fill(.tint).frame(width: space.size.width * min(max(done, 0), 1)).animation(.linear(duration: 0.3), value: done)
+        }
+        .frame(height: 6)
+        .accessibilityRepresentation { ProgressView(value: done) }
     }
 }
 
