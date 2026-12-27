@@ -140,10 +140,13 @@ private struct LiveView: View {
             let width = max(min(space.size.width, space.size.height * live.length), 1), height = width / live.length
             ZStack(alignment: .leading) {
                 Rectangle().fill(.black.opacity(0.18))
-                Image(decorative: live.image, scale: 1).resizable()
-                    .frame(width: height, height: width * live.covers).rotationEffect(.degrees(-90)).frame(width: width * live.covers, height: height)
-                    .frame(width: width, alignment: .leading)
-                    .mask(alignment: .leading) { Rectangle().frame(width: width * done).animation(done == 0 ? nil : .linear(duration: Workbench.glance), value: done) }
+                // drawn, because a frame that grows is rounded to whole pixels and the picture would tremble
+                Canvas { at, size in
+                    at.translateBy(x: 0, y: size.height)
+                    at.rotate(by: .degrees(-90))
+                    at.draw(Image(decorative: live.image, scale: 1), in: CGRect(x: 0, y: 0, width: size.height, height: size.width * live.covers))
+                }
+                .mask(alignment: .leading) { Rectangle().frame(width: width * done).animation(done == 0 ? nil : .linear(duration: Workbench.glance), value: done) }
             }
             .frame(width: width, height: height)
             .frame(maxWidth: .infinity, maxHeight: .infinity)

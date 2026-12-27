@@ -106,9 +106,13 @@ private struct ActivityBar: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Text(activity.text).monospacedDigit()
-            if let ends = activity.ends { Text("about \(max(1, Int((ends.timeIntervalSinceNow / 60).rounded()))) min left").monospacedDigit().foregroundStyle(.secondary) }
+            // room for the longest text of a scan, so that the bar stays in its place from step to step
+            ZStack(alignment: .leading) {
+                if [.picture, .infrared, .dust].contains(activity.step) { Text(activity.longest).hidden() }
+                Text(activity.text)
+            }.monospacedDigit().lineLimit(1).fixedSize()
             if let done = activity.progress { SmoothBar(done: done) } else { ProgressView().progressViewStyle(.linear) }
+            if let ends = activity.ends { Text("about \(max(1, Int((ends.timeIntervalSinceNow / 60).rounded()))) min left").monospacedDigit().foregroundStyle(.secondary) }
             Button("Stop") { bench.stop() }.disabled(activity.stopping)
         }
         .padding(.horizontal, 16).padding(.vertical, 10)
