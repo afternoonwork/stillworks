@@ -18,6 +18,7 @@ import Testing
         for (name, a, b, least) in [
             ("text on the surround", Color.white, Color.surround, 4.5), ("text on a button", .white, .button, 4.5),
             ("accent in the sidebar", .accent, sidebar, 4.5), ("frame on the surround", .chosen, .surround, 3),
+            ("frame on white paper", .onPaper, .white, 3), ("frame on a black lid", .onPaper, Color(white: 0.16), 3),
         ] {
             let both = [try light(a, look), try light(b, look)].sorted(), contrast = (both[1] + 0.05) / (both[0] + 0.05)
             #expect(contrast >= least, "\(name): \(contrast)")

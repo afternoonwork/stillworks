@@ -6,8 +6,8 @@ let help = """
 stillworks-cli list                          what is plugged in, without touching it
 stillworks-cli abilities [--pretend]         what the scanner can do, as JSON
 stillworks-cli scan <glass|film|infrared> <dpi> <file.tif> [x y width height in mm] [--pretend]
-stillworks-cli frames <preview.tif> <colour|blackWhite|slide> [6x6]      clear film and frames, as JSON
-stillworks-cli develop <preview.tif> <colour|blackWhite|slide> <scan.tif> <x> <y> <new file.jpg or .tif> [--haze 0.5]
+stillworks-cli frames <preview.tif> <colour|blackWhite|slide|print> [6x6]      clear film and frames, as JSON
+stillworks-cli develop <preview.tif> <colour|blackWhite|slide|print> <scan.tif> <x> <y> <new file.jpg or .tif> [--haze 0.5]
                                              one scan of the frame at x, y mm
 stillworks-cli clean <scan.tif> <infrared.tif> <new file.tif>            the same raw scan without dust
 frames and develop take --light <map.json> for uneven light.
@@ -68,13 +68,13 @@ do {
         guard let kind = FilmKind(rawValue: words[2]) else { fail(help) }
         let (raw, dpi) = try scan(words[1]), preview = FilmPreview(raw, dpi: dpi, kind: kind)
         struct Answer: Encodable { let empty: [Float], openings: [Opening], base: [Float], found: FilmPreview.Found }
-        let base = kind == .slide ? preview.empty : try preview.clearFilm()
+        let base = kind.isNegative ? try preview.clearFilm() : preview.empty
         let found = preview.frames(Roll(kind: kind, empty: preview.empty, base: base), wanted: words.count == 4 ? FilmFormat(rawValue: words[3]) : nil)
         try json(Answer(empty: preview.empty, openings: preview.openings, base: base, found: found))
     case "develop" where words.count == 7:
         guard let kind = FilmKind(rawValue: words[2]), let x = Double(words[4]), let y = Double(words[5]) else { fail(help) }
         let (raw, dpi) = try scan(words[1]), preview = FilmPreview(raw, dpi: dpi, kind: kind)
-        var roll = Roll(kind: kind, empty: preview.empty, base: kind == .slide ? preview.empty : try preview.clearFilm())
+        var roll = Roll(kind: kind, empty: preview.empty, base: kind.isNegative ? try preview.clearFilm() : preview.empty)
         roll = roll.measured(preview.frames(roll).frames.map(preview.part))
         let (full, fine) = try scan(words[3], x: x, y: y), small = full.small()
         roll = roll.leaned(to: small)

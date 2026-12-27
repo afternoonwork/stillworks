@@ -94,7 +94,7 @@ public struct Sane: Sendable {
             let plain = Words.untouched(now)
             arguments += plain.arguments
             guard let source = Source(light: light, arguments: arguments, options: now, bits: bits,
-                                      straight: plain.straight || (driver == "pixma" && bits == 16)) else { return }
+                                      straight: plain.straight || (Words.straightAt16.contains(driver) && bits == 16)) else { return }
             found.append(source)
         }
         if Words.filmOnly.contains(driver) {

@@ -18,7 +18,7 @@ import Testing
         #expect(percentiles([], [0.5]) == [0])
     }
 
-    @Test(arguments: FilmKind.allCases) func aPictureUsesTheWholeRange(_ kind: FilmKind) {
+    @Test(arguments: [FilmKind.colour, .blackWhite, .slide]) func aPictureUsesTheWholeRange(_ kind: FilmKind) {
         let raw = scan(kind), small = raw.small()
         var roll = Roll(kind: kind, empty: DrawnFilm.empty, base: kind == .colour ? DrawnFilm.base : DrawnFilm.clearBlackWhite).measured([small])
         roll = roll.leaned(to: small)

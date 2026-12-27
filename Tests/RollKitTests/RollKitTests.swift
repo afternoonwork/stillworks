@@ -45,6 +45,14 @@ enum Sample {
         return RecordedScanner(film: film, dpi: dpi)
     }
 
+    /// A white page in the corner of the glass under a grey lid.
+    static let glass: RawScan = {
+        let mm = 150 / 25.4, w = Int(216 * mm), h = Int(297 * mm)
+        var glass = RawScan(width: w, height: h, channels: 3, values: [UInt16](repeating: 25000, count: w * h * 3))
+        for y in 0..<Int(210 * mm) { for x in 0..<Int(148 * mm) { for c in 0..<3 { glass[x, y, c] = y > 300 && y % 40 < 12 && x > 100 && x < 700 ? 4000 : 57000 } } }
+        return glass
+    }()
+
     static func scanner(dust: Bool = true, seconds: Double = 0) -> RecordedScanner {
         RecordedScanner(film: film.colour, infrared: dust ? film.infrared : nil, dpi: dpi, seconds: seconds)
     }
@@ -110,6 +118,38 @@ enum Sample {
         try second.open(folder)
         #expect(await second.export([ids[1]], as: Export(), to: target, named: "Lake").map(\.lastPathComponent) == ["Lake 05.jpg"])
         #expect(await second.export(ids, as: Export(), to: target, named: "Lake").map(\.lastPathComponent) == ["Lake 04.jpg", "Lake 05 (2).jpg", "Lake 06.jpg"])
+    }
+
+    @Test func aPrintWithoutFilmLight() async throws {
+        let w = Workbench(device: RecordedScanner(glass: Sample.glass, dpi: 150))
+        try w.begin(in: home.appendingPathComponent("Work"))
+        try await until { w.roll?.kind == .print }  // the scanner can do nothing else
+        #expect(w.kinds == [.print] && w.roll?.dpi == 300 && w.resolutions == [300, 600] && !w.canRemoveDust)
+        await w.preview()
+        let page = try #require(w.toScan.first)
+        #expect(w.problem == nil && w.toScan.count == 1 && page.look.turns == 0 && abs(page.frame.width - 148) < 2.5 && abs(page.frame.height - 210) < 2.5)
+        await w.scanPictures()
+        let scan = try #require(w.roll?[page.id]?.scan)
+        #expect(w.problem == nil && scan.dpi == 300 && scan.crop == Crop() && scan.infrared == nil)
+        await w.preview()  // the next page
+        #expect(w.roll?.strips.count == 2 && w.toScan.count == 1 && !w.canChangeKind)
+        let target = home.appendingPathComponent("Out")
+        try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
+        let file = try #require(await w.export([page.id], as: Export(), to: target, named: "Letter").first), out = try RawScan.read(file).scan
+        #expect(file.lastPathComponent == "Letter 01.jpg" && out.height > out.width && out[600, 100, 1] > 55000)  // upright, and paper is white
+    }
+
+    @Test func changingBetweenFilmAndPrint() async throws {
+        let film = Sample.film.colour, w = Workbench(device: RecordedScanner(film: film, glass: Sample.glass, dpi: 300))
+        try w.begin(in: home.appendingPathComponent("Work"))
+        #expect(w.kinds == FilmKind.allCases && w.roll?.kind == .colour)
+        await w.preview()
+        #expect(w.toScan.count == 4)
+        await w.setKind(.print)
+        #expect(w.roll?.strips.isEmpty == true && w.previewScan == nil && w.roll?.dpi == 300)  // seen in another light
+        await w.setKind(.slide)
+        #expect(w.roll?.dpi == 2400 && w.problem == nil)
+        #expect(Workbench(device: Sample.scanner()).kinds == [.colour, .blackWhite, .slide])
     }
 
     @Test func dustOnlyWhereItCanBeFound() async throws {

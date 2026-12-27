@@ -63,8 +63,16 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
     // MARK: Scanner
 
     public var device: (any ScanDevice)? { if case .ready(let d) = scanner { d } else { nil } }
-    private var filmSource: Source? { device?.abilities.source(.film) }
-    public var resolutions: [Int] { (filmSource?.resolutions ?? [300, 600, 1200, 2400]).filter { $0 >= 300 } }
+    private var isPrint: Bool { roll?.kind == .print }
+    /// The light for what is scanned now.
+    private var mainSource: Source? { device?.abilities.source(isPrint ? .glass : .film) }
+    /// A whole page at more than 600 dpi would only fill the disk.
+    public var resolutions: [Int] { (mainSource?.resolutions ?? [300, 600, 1200, 2400]).filter { $0 >= 300 && (!isPrint || $0 <= 600) } }
+    /// What this scanner can scan. Without a scanner everything can be chosen.
+    public var kinds: [FilmKind] {
+        guard let abilities = device?.abilities else { return FilmKind.allCases }
+        return FilmKind.allCases.filter { abilities.source($0 == .print ? .glass : .film) != nil }
+    }
     public var findsDust: Bool { device?.abilities.source(.infrared) != nil }
     /// Whether dust can be taken out with this scanner, film and resolution.
     public var canRemoveDust: Bool { infrared != nil }
@@ -75,9 +83,9 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
     }
 
     /// The infrared scan that goes with the settings, or nil if there can be none.
-    private var infrared: (source: Source, dpi: Int)? { roll.flatMap { $0.kind == .blackWhite ? nil : infrared(for: $0.dpi) } }
+    private var infrared: (source: Source, dpi: Int)? { roll.flatMap { $0.kind == .blackWhite || $0.kind == .print ? nil : infrared(for: $0.dpi) } }
     private func infrared(for dpi: Int) -> (source: Source, dpi: Int)? {
-        guard let source = device?.abilities.source(.infrared), let film = filmSource, let fine = source.fitting(film.resolution(atLeast: dpi)) else { return nil }
+        guard let source = device?.abilities.source(.infrared), let film = mainSource, let fine = source.fitting(film.resolution(atLeast: dpi)) else { return nil }
         return (source, fine)
     }
 
@@ -104,12 +112,8 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
         guard let known = USB.scanners().first else { scanner = .missing; return }
         scanner = .connecting(known.names[0])
         do {
-            let found = try await answer(of: known)
-            guard found.abilities.source(.film) != nil else {
-                found.sane.cleanUp()
-                throw ScanError.notAvailable("film")
-            }
-            scanner = .ready(found)
+            scanner = .ready(try await answer(of: known))
+            fitKind()
         } catch {
             let error = error as? ScanError ?? .other("\(error)")
             scanner = .failed(error)
@@ -166,6 +170,7 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
         close()
         (folder, roll) = (new, document)
         strip = document.strips.last?.id
+        fitKind()
         for p in document.pictures { draw(p.id) }
         Task { await showStrip() }
     }
@@ -202,10 +207,22 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
     public var canChangeKind: Bool { activity == nil && roll?.pictures.allSatisfy { $0.scan == nil } == true }
 
     public func setKind(_ kind: FilmKind) async {
-        guard canChangeKind, roll?.kind != kind else { return }
+        guard canChangeKind, let old = roll?.kind, old != kind else { return }
         set(\.kind, kind)
+        if old == .print || kind == .print {  // another light, so the preview is of no use
+            roll?.strips = []
+            strip = nil
+            undo?.removeAllActions(withTarget: self)
+            return set(\.dpi, resolutions.last { $0 <= (isPrint ? 300 : 2400) } ?? resolutions.last ?? 300)
+        }
         guard let s = currentStrip else { return }
         await busy(.preview) { try await showNewStrip(s.preview, dpi: s.dpi, known: nil) }
+    }
+
+    /// Goes to prints with a scanner that has no light for film, and to film with one that scans nothing else.
+    private func fitKind() {
+        guard device != nil, mainSource == nil, let kind = kinds.first else { return }
+        Task { await setKind(kind) }
     }
 
     // MARK: Film view
@@ -225,7 +242,7 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
         do {
             let (scan, image) = try await offMain {
                 let raw = try RawScan.read(url).scan
-                return (FilmPreview(raw, dpi: s.dpi, kind: kind, empty: s.empty), try raw.onLightTable().image())
+                return (FilmPreview(raw, dpi: s.dpi, kind: kind, empty: s.empty), try raw.onLightTable(curved: s.curved == true).image())
             }
             guard strip == s.id else { return }
             (previewScan, previewImage) = (scan, image)
@@ -237,23 +254,29 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
 
     /// The colours of the strip, measured on all its pictures.
     private func colours() -> Roll? {
-        guard let s = currentStrip, let kind = roll?.kind, let previewScan, kind == .slide || s.base != nil else { return nil }
-        let frames = s.pictures.map(\.frame), plain = Roll(kind: kind, empty: s.empty, base: s.base ?? s.empty)
+        guard let s = currentStrip, let kind = roll?.kind, let previewScan, !kind.isNegative || s.base != nil else { return nil }
+        let frames = s.pictures.map(\.frame), plain = plain(s, kind)
         if let measured, measured.frames == frames, measured.colours.base == plain.base { return measured.colours }
         let found = plain.measured(frames.map(previewScan.part))
         measured = (frames, found)
         return found
     }
 
+    private func plain(_ s: Strip, _ kind: FilmKind) -> Roll {
+        var plain = Roll(kind: kind, empty: s.empty, base: s.base ?? s.empty)
+        plain.curved = s.curved
+        return plain
+    }
+
     /// Looks for the pictures again, in this format or in any. Scanned ones stay.
     public func findFrames(_ format: FilmFormat?) {
         set(\.format, format)
         guard let i = stripIndex, let previewScan, let kind = roll?.kind, let s = currentStrip else { return }
-        if s.base == nil && kind != .slide { return }
-        let found = previewScan.frames(Roll(kind: kind, empty: s.empty, base: s.base ?? s.empty), wanted: format)
+        if s.base == nil && kind.isNegative { return }
+        let found = previewScan.frames(plain(s, kind), wanted: format)
         let kept = s.pictures.filter { $0.scan != nil }
         func isKept(_ f: Frame) -> Bool { kept.contains { abs($0.frame.x - f.x) < f.width / 2 && abs($0.frame.y - f.y) < f.height / 2 } }
-        roll?.strips[i].pictures = (kept + found.frames.filter { !isKept($0) }.map(Picture.init(frame:))).sorted { ($0.frame.x, $0.frame.y) < ($1.frame.x, $1.frame.y) }
+        roll?.strips[i].pictures = (kept + found.frames.filter { !isKept($0) }.map { Picture(frame: $0, kind: kind) }).sorted { ($0.frame.x, $0.frame.y) < ($1.frame.x, $1.frame.y) }
         roll?.strips[i].format = found.format
         roll?.strips[i].hidden = found.hidden
         undo?.removeAllActions(withTarget: self)
@@ -325,26 +348,30 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
         saveNow()
     }
 
-    /// Scans the whole film area quickly and finds the pictures.
+    /// Scans the whole film area or glass quickly and finds the pictures.
     public func preview() async {
         await busy(.preview) {
             guard let folder else { return }
-            guard let source = filmSource else { throw ScanError.notFound }
-            let name = folder.freeName("preview-") + ".tif", dpi = source.resolution(atLeast: 300)
-            _ = try await scan(source, dpi, nil, to: folder.file(name)) { try $0.onLightTable().image() }
+            guard let source = mainSource else { throw noLight }
+            let name = folder.freeName("preview-") + ".tif", dpi = source.resolution(atLeast: isPrint ? 100 : 300)
+            let curved = isPrint && !source.straight
+            _ = try await scan(source, dpi, nil, to: folder.file(name)) { try $0.onLightTable(curved: curved).image() }
             activity?.progress = nil
-            try await showNewStrip(name, dpi: Double(dpi), known: roll?.strips.last?.base)  // the same film, perhaps with more of it in view
+            try await showNewStrip(name, dpi: Double(dpi), known: roll?.strips.last?.base, curved: curved)  // the same film, perhaps with more of it in view
         }
     }
 
+    private var noLight: ScanError { device == nil ? .notFound : .notAvailable(isPrint ? "prints" : "film") }
+
     /// Reads a preview as a new strip and finds its pictures.
-    private func showNewStrip(_ name: String, dpi: Double, known: [Float]?) async throws {
+    private func showNewStrip(_ name: String, dpi: Double, known: [Float]?, curved: Bool = false) async throws {
         guard let folder, let kind = roll?.kind else { return }
         let (found, image, base) = try await offMain {
             let raw = try RawScan.read(folder.file(name)).scan, found = FilmPreview(raw, dpi: dpi, kind: kind)
-            return (found, try raw.onLightTable().image(), Self.base(found, kind, known: known))
+            return (found, try raw.onLightTable(curved: curved).image(), Self.base(found, kind, known: known))
         }
-        let new = Strip(preview: name, dpi: dpi, empty: found.empty, base: base)
+        var new = Strip(preview: name, dpi: dpi, empty: found.empty, base: base)
+        new.curved = curved ? true : nil
         // a strip that was only looked at gives way to the new one, its preview stays in the folder
         roll?.strips.removeAll { $0.pictures.allSatisfy { $0.scan == nil } }
         roll?.strips.append(new)
@@ -355,7 +382,7 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
 
     /// Light through clear film, or nil if none shows. With one picture in view it is the thinnest film seen so far.
     private nonisolated static func base(_ film: FilmPreview, _ kind: FilmKind, known: [Float]?) -> [Float]? {
-        if kind == .slide { return film.empty }
+        if !kind.isNegative { return film.empty }
         guard film.single else { return try? film.clearFilm() }
         return [known, try? film.thinnestFilm()].compactMap(\.self).max { $0[0] < $1[0] }
     }
@@ -366,7 +393,7 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
     public func scanPictures() async {
         await busy(.picture) {
             guard let folder, let roll, let previewScan, let colours = colours() else { throw FilmError.noClearFilm }
-            guard let source = filmSource else { throw ScanError.notFound }
+            guard let source = mainSource else { throw noLight }
             let infrared = roll.dust ? infrared : nil, wanted = toScan, start = Date.now
             for (n, picture) in wanted.enumerated() {
                 if stopped { throw ScanError.cancelled }

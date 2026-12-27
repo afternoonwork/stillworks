@@ -262,13 +262,14 @@ private struct CropFrame: View {
     @Environment(Workbench.self) private var bench
     let picture: Picture
     @State private var live: CGRect?
+    private var colour: Color { picture.scan?.roll.kind == .print ? .onPaper : .white }
 
     var body: some View {
         GeometryReader { space in
             let r = live ?? picture.cropShown, w = space.size.width, h = space.size.height
             let outside = Path { $0.addRect(CGRect(origin: .zero, size: space.size)); $0.addRect(CGRect(x: r.minX * w, y: r.minY * h, width: r.width * w, height: r.height * h)) }
             outside.fill(.black.opacity(0.55), style: FillStyle(eoFill: true)).contentShape(outside, eoFill: true).onTapGesture { desk.cropping = false }
-            Rectangle().strokeBorder(.white, lineWidth: 1.5).contentShape(.rect)
+            Rectangle().strokeBorder(colour, lineWidth: 1.5).contentShape(.rect)
                 .gesture(pull(space.size) { r, x, y in r.origin.x = min(max(r.minX + x, 0), 1 - r.width); r.origin.y = min(max(r.minY + y, 0), 1 - r.height) })
                 .overlay {
                     side(.leading, space.size) { r, x, _ in let x = min(max(x, -r.minX), r.width - 0.05); r.origin.x += x; r.size.width -= x }
@@ -282,7 +283,7 @@ private struct CropFrame: View {
 
     private func side(_ side: Alignment, _ size: CGSize, _ edit: @escaping (inout CGRect, Double, Double) -> Void) -> some View {
         let upright = side == .leading || side == .trailing
-        return Capsule().fill(.white).frame(width: upright ? 6 : 34, height: upright ? 34 : 6).contentShape(.rect.inset(by: -10))
+        return Capsule().fill(colour).frame(width: upright ? 6 : 34, height: upright ? 34 : 6).contentShape(.rect.inset(by: -10))
             .gesture(pull(size, edit)).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: side)
     }
 

@@ -1,6 +1,10 @@
 import Foundation
 
-public enum FilmKind: String, Codable, Sendable, CaseIterable { case colour, blackWhite, slide }
+/// What is scanned. A print is paper on the glass, everything else is film.
+public enum FilmKind: String, Codable, Sendable, CaseIterable {
+    case colour, blackWhite, slide, print
+    public var isNegative: Bool { self == .colour || self == .blackWhite }
+}
 
 /// The controls. All are 0 for the automatic result and useful from about -1 to 1.
 public struct Look: Codable, Sendable, Equatable {
@@ -19,6 +23,7 @@ public struct Roll: Codable, Sendable, Equatable {
     public let empty: [Float]  // raw light without film
     public let base: [Float]  // raw light through clear film
     public var low: [Float] = [0, 0, 0], high: [Float] = [1, 1, 1]  // density range per channel, which balances the colours
+    public var curved: Bool?  // only for prints: true if the scanner's driver has already brightened the scan for the screen
 
     public init(kind: FilmKind, empty: [Float], base: [Float]) {
         (self.kind, self.empty, self.base) = (kind, empty, kind == .slide ? empty : base)
@@ -31,10 +36,10 @@ public struct Roll: Codable, Sendable, Equatable {
 
     /// Picture value of one channel before the controls: 0 is black, 1 is white. Black and white film uses the mean density instead.
     func balanced(_ raw: Float, _ c: Int) -> Float {
+        func seen(_ t: Float) -> Float { t <= 0.0031308 ? 12.92 * t : 1.055 * pow(t, 1 / 2.4) - 0.055 }
         switch kind {
-        case .slide:
-            let t = min(max((raw / base[c] - Self.slideBlack) / (Self.slideWhite - Self.slideBlack), 0), 1)
-            return t <= 0.0031308 ? 12.92 * t : 1.055 * pow(t, 1 / 2.4) - 0.055
+        case .slide: return seen(min(max((raw / base[c] - Self.slideBlack) / (Self.slideWhite - Self.slideBlack), 0), 1))
+        case .print: return curved == true ? raw / 65535 : seen(raw / 65535)  // the scanner has measured its own white
         case .colour: return (density(raw, c) - low[c]) / (high[c] - low[c])
         case .blackWhite: return density(raw, c)
         }
@@ -79,7 +84,7 @@ public struct Roll: Codable, Sendable, Equatable {
 
     /// Automatic points of one frame. haze: how strongly a frame that is too blue overall is corrected, 0 to 1.
     public func points(_ frame: Raster<Float>, haze: Float = 0.5) -> Points {
-        guard kind != .slide else { return Points() }
+        guard kind.isNegative else { return Points() }
         let v = inside(frame, every: 3, balanced)
         let mean = v[0].indices.map { (v[0][$0] + v[1][$0] + v[2][$0]) / 3 }
         let p = percentiles(mean, [0.005, 0.5, 0.997])
@@ -176,7 +181,7 @@ extension Roll {
         let shift: [Float] = kind == .blackWhite ? [0, 0, 0] :
             [Float(look.temperature + look.tint / 2), Float(-look.tint), Float(-look.temperature + look.tint / 2)]
         let lo = -0.25 * Float(look.shadows), hi = 1 - 0.25 * Float(look.highlights)
-        let k = max((kind == .slide ? 0 : 2.4) + 3 * Float(look.contrast), -3)
+        let k = max((kind.isNegative ? 2.4 : 0) + 3 * Float(look.contrast), -3)
         func s(_ z: Float) -> Float { 1 / (1 + exp(-z)) }
         let low = s(-k / 2), high = s(k / 2)
         func finished(_ value: Float, _ c: Int) -> T {
