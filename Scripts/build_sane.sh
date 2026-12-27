@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds scanimage (SANE 1.4.0) with the film scanner drivers into vendor/sane, one program for Intel and Apple silicon.
+# Builds scanimage (SANE 1.4.0) with the scanner drivers into vendor/sane, one program for Intel and Apple silicon.
 # Usage: build_sane.sh [x86_64|arm64]   without an argument both are built and joined.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -11,7 +11,7 @@ if [ $# = 0 ]; then
   exit
 fi
 ARCH="$1"
-DRIVERS="pixma genesys epson2 epson plustek avision coolscan2 coolscan3 pieusb hp5590 gt68xx test"
+DRIVERS="pixma genesys epson2 epson plustek avision coolscan2 coolscan3 pieusb hp5590 gt68xx xerox_mfp hp3900 niash test"
 WORK="$(mktemp -d)"  # libtool breaks on spaces in the project's path
 trap 'echo "build folder: $WORK"' ERR
 P="$WORK/prefix"; JOBS="$(sysctl -n hw.ncpu)"

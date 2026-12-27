@@ -35,7 +35,7 @@ enum Words {
     static let filmOnly: Set<String> = ["coolscan2", "coolscan3", "pieusb"]
 
     /// These drivers use a brightness curve only for 8 bits.
-    static let straightAt16: Set<String> = ["pixma", "genesys"]
+    static let straightAt16: Set<String> = ["pixma", "genesys", "hp3900"]
 
     /// Several names for film, the plainest first: positive film is never turned into a picture by the driver.
     static let film = ["Transparency Unit", "Transparency Adapter", "Transparency", "TMA Slides"]

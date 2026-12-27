@@ -117,7 +117,7 @@ public final class ScanJob: @unchecked Sendable {
         if cancelled { throw ScanError.cancelled }
         if stalled { throw ScanError.stalled }
         guard p.terminationReason == .exit, p.terminationStatus == 0 else {
-            let error = ScanError.from(said())
+            let error = sane.error(p, said())
             throw error == .notFound && USB.scanners().contains(where: { $0.driver == sane.driver }) ? .notReady : error
         }
         return said()

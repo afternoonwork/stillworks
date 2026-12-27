@@ -7,7 +7,7 @@ import re
 import sys
 from pathlib import Path
 
-DRIVERS = ["pixma", "genesys", "epson2", "epson", "plustek", "avision", "coolscan3", "coolscan2", "pieusb", "hp5590", "gt68xx"]  # best one first
+DRIVERS = ["pixma", "genesys", "epson2", "epson", "plustek", "avision", "coolscan3", "coolscan2", "pieusb", "hp5590", "gt68xx", "xerox_mfp", "hp3900", "niash"]  # best one first
 LEVEL = {"complete": "expected", "good": "expected", "basic": "limited", "minimal": "limited"}
 ORDER = ["tested", "confirmed", "expected", "limited", "unsupported"]
 FILM = re.compile(r"transparen|\btpu\b|\btpa\b|\btma\b|slides?\b|negatives?\b|infrared", re.I)

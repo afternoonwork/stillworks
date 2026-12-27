@@ -128,6 +128,31 @@ let hasSane = FileManager.default.isExecutableFile(atPath: Files.sane.appendingP
         }
     }
 
+    /// HP's driver names film sources even for models without a film light, so they are not used.
+    @Test func driversAddedForPrints() throws {
+        let hp = try ask("hp3900") { _ in """
+            --resolution 50|75|100|150|200|300|600|1200|2400dpi [50]
+            --source Flatbed|Slide|Negative [Flatbed]
+            --mode Color|Gray|Lineart [Color]
+            --depth 8|16 [8]
+        \(area)
+        """ }
+        #expect(hp.sources.count == 1 && hp.source(.glass)?.arguments == ["--source=Flatbed", "--mode=Color", "--depth=16"] && hp.source(.glass)?.straight == true)
+        let samsung = try ask("xerox_mfp") { _ in """
+            --resolution 75|150|300|600dpi [150]
+            --mode Lineart|Halftone|Gray|Color [Color]
+            --source Flatbed|ADF|Auto [Flatbed]
+        \(area)
+        """ }
+        #expect(samsung.sources.count == 1 && samsung.source(.glass)?.arguments == ["--source=Flatbed", "--mode=Color"] && samsung.source(.glass)?.straight == false)
+        let niash = try ask("niash") { _ in """
+        \(area)
+            --resolution 75|150|300|600dpi [75]
+            --mode Color|Gray|Lineart [Color]
+        """ }
+        #expect(niash.sources.count == 1 && niash.source(.glass)?.arguments == ["--mode=Color"] && niash.source(.glass)?.straight == false)
+    }
+
     @Test func epsonFlatbedShowsTheDepthOnlyInColour() throws {
         let a = try ask("epson2") { set in """
             --mode Lineart|Gray|Color [Lineart]
@@ -211,6 +236,12 @@ let hasSane = FileManager.default.isExecutableFile(atPath: Files.sane.appendingP
 
 /// The whole way through the real scanimage, with SANE's pretend scanner.
 @Suite(.serialized, .enabled(if: hasSane)) struct PretendScanner {
+    @Test(arguments: ["xerox_mfp", "hp3900", "niash"]) func aMissingScannerIsNotFound(_ driver: String) throws {
+        let sane = try Sane(driver: driver)
+        defer { sane.cleanUp() }
+        #expect(throws: ScanError.notFound) { try sane.options() }
+    }
+
     @Test func scansAndNeverOverwrites() throws {
         let f = try folder(), s = try FilmScanner.pretend()
         defer { try? FileManager.default.removeItem(at: f); s.sane.cleanUp() }

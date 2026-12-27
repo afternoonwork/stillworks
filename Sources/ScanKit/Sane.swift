@@ -60,8 +60,14 @@ public struct Sane: Sendable {
         reading.wait()
         p.waitUntilExit()
         let list = Option.parse(text)
-        guard p.terminationReason == .exit, p.terminationStatus == 0, !list.isEmpty else { throw ScanError.from(said.text) }
+        guard p.terminationReason == .exit, p.terminationStatus == 0, !list.isEmpty else { throw error(p, said.text) }
         return list
+    }
+
+    /// What an ended scanimage meant. Two drivers crash when their scanner is not there, instead of saying so.
+    func error(_ p: Process, _ text: String) -> ScanError {
+        let crashed = p.terminationReason == .uncaughtSignal && p.terminationStatus == SIGSEGV
+        return crashed && ["hp3900", "niash"].contains(driver) && !text.contains("Progress") ? .notFound : .from(text)
     }
 
     /// Asks the driver, step by step, what the scanner can do.
