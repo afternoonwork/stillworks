@@ -21,7 +21,7 @@ struct FilmPanel: View {
                         Picker("Format", selection: Binding { roll.format } set: { bench.findFrames($0) }) {
                             if let found = bench.currentStrip?.format, roll.format == nil { Text("Auto: \(found.name)").tag(FilmFormat?.none) } else { Text("Auto").tag(FilmFormat?.none) }
                             Divider()
-                            ForEach(FilmFormat.allCases, id: \.self) { Text($0.name).tag(FilmFormat?.some($0)) }
+                            ForEach(Array(Set(bench.formats + [roll.format].compactMap(\.self))).sorted { FilmFormat.allCases.firstIndex(of: $0)! < FilmFormat.allCases.firstIndex(of: $1)! }, id: \.self) { Text($0.name).tag(FilmFormat?.some($0)) }
                         }
                     }
                     if roll.strips.count > 1 {
@@ -38,7 +38,8 @@ struct FilmPanel: View {
                     if !paper {
                         Toggle("Remove dust", isOn: Binding { roll.dust && bench.canRemoveDust } set: { bench.set(\.dust, $0) }).disabled(!bench.canRemoveDust)
                         if roll.kind == .blackWhite { note("Not possible with black and white film, because its silver blocks the infrared light that finds dust. For black and white film developed in colour chemistry (C-41), choose Colour negative.") }
-                        else if bench.device != nil && !bench.findsDust { note("Not possible with this scanner. It has no infrared light to find dust.") }
+                        else if bench.device != nil && !bench.findsDust { note("Not possible with this scanner. Its driver offers no infrared light to find dust.") }
+                        else if roll.format == .sheet810 { note("Not possible with 8 × 10″ film. The scanner has no infrared light for this area.") }
                         else if !bench.canRemoveDust, let dpi = bench.dustResolution { note("Not possible at this resolution. Choose \(dpi.formatted(.number.grouping(.never))) dpi to remove dust.") }
                     }
                 }

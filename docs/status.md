@@ -19,7 +19,13 @@
 
 - Prints: one at a time from the glass, 300 or 600 dpi, also with scanners that have no light for film. Tried with one real page on the 8800F, everything else is drawn: white, grey and black lids, a page in the corner or free on the glass, A4 over nearly all of it.
 
+- The drivers with the second patch, on the 8800F (2026-12-28): the whole film area at 300 dpi (19 s), 8 frames of 35mm colour negatives found; infrared at 600 dpi, 80 x 80 mm (35 s). No missing lines.
+- Sheet film (4x5 and 8x10 inch), infrared for the large Epsons, and the Epson V500, V550 and V600 through Epson's own driver. All of it drawn or worked out from the drivers only.
+
 ## Known limits
+- The V500, V550 and V600 have no dust removal in Stillworks. Slides may be too light, because their driver's brightness curve is unknown. If that driver sets the exposure anew for each scan, the colours of a roll may differ from picture to picture.
+- Two 4x5 slides one behind the other in a holder count as one picture. Draw their frames by hand.
+- Scans above 4 GB are refused. Large ones below that need much memory: about twice the size of the file.
 - White paper on a white lid may show no edge, then the whole glass is scanned. A crooked page is framed but not straightened.
 - An opening filled with night slides from end to end shows no edges and is not found. Its frames must be drawn by hand.
 - Film must run along the long side of the glass. Bare film finds its frames only with its sprocket holes at the sides.
@@ -29,6 +35,7 @@
 - A driver that cannot switch its brightness curve off stretches a negative evenly, which the colour balance takes back. Slides from such a driver would be too light. The file `ScanRecord` says which it was (`straight`).
 
 ## Not tested
+- The Epson V500, V550 and V600: whether macOS and Epson's driver do what their descriptions say. Infrared and 8x10 on a real V700, V750, V800 or V850. Real sheet film.
 - Film scanners: only a drawn picture was used.
 - Any other scanner, so also none without a film light. A real scanner on Apple silicon. The words of the drivers other than pixma.
 - Unplugging during a scan.

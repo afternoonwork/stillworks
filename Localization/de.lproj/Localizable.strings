@@ -76,7 +76,14 @@
 "%@ dpi" = "%@ dpi";
 "Remove dust" = "Staub entfernen";
 "Not possible with black and white film, because its silver blocks the infrared light that finds dust. For black and white film developed in colour chemistry (C-41), choose Colour negative." = "Bei Schwarzweißfilm nicht möglich: Das Silber im Film blockiert das Infrarotlicht, mit dem Staub erkannt wird. Für Schwarzweißfilm, der im Farbprozess C-41 entwickelt wurde, wähle „Farbnegativ“.";
-"Not possible with this scanner. It has no infrared light to find dust." = "Mit diesem Scanner nicht möglich. Er hat kein Infrarotlicht, um Staub zu erkennen.";
+"Not possible with this scanner. Its driver offers no infrared light to find dust." = "Mit diesem Scanner nicht möglich. Sein Treiber bietet kein Infrarotlicht, um Staub zu erkennen.";
+"Not possible with 8 × 10″ film. The scanner has no infrared light for this area." = "Bei Film mit 8 × 10″ nicht möglich. Der Scanner hat für diese Fläche kein Infrarotlicht.";
+"The driver for %@ is missing" = "Der Treiber für %@ fehlt";
+"Install the ICA scanner driver from the maker’s website, then plug the scanner in again." = "Installiere den ICA-Scannertreiber von der Website des Herstellers und schließ den Scanner dann neu an.";
+"This scan would be larger than 4 GB" = "Dieser Scan wäre größer als 4 GB";
+"Choose a lower resolution or a smaller frame." = "Wähle eine niedrigere Auflösung oder einen kleineren Rahmen.";
+"This scanner cannot scan 8 × 10″ film" = "Dieser Scanner kann Film mit 8 × 10″ nicht scannen";
+"Choose another format." = "Wähle ein anderes Format.";
 "Not possible at this resolution. Choose %@ dpi to remove dust." = "Bei dieser Auflösung nicht möglich. Wähle %@ dpi, um Staub zu entfernen.";
 "Clear film" = "Unbelichteter Film";
 "No clear film was found. Stillworks needs it to work out the colours. Pick a gap between two pictures." = "Es wurde kein unbelichteter Film gefunden. Stillworks benötigt ihn, um die Farben zu bestimmen. Wähle eine Stelle zwischen zwei Bildern.";

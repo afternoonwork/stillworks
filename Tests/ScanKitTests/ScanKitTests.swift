@@ -29,7 +29,9 @@ let hasSane = FileManager.default.isExecutableFile(atPath: Files.sane.appendingP
         #expect(find(0x04a9, 0x1908)?.level == .expected)  // 9000F
         #expect(find(0x0686, 0x400e)?.driver == "avision")  // the last model of its maker in SANE's file
         #expect(find(0x04b8, 0x012c)?.driver == "epson2")  // V700, also in the older epson driver
-        #expect(find(0x04b8, 0x013a)?.level == .unsupported)  // V600
+        for v in [0x0130, 0x013a, 0x013b] as [UInt16] {  // V500, V600, V550: not in SANE
+            #expect(find(0x04b8, v)?.driver == MakerScanner.driver && find(0x04b8, v)?.level == .limited && find(0x04b8, v)?.film == true)
+        }
         #expect(find(0x04a9, 0x2228)?.reason == .damage)  // 4400F
     }
 
@@ -195,6 +197,41 @@ let hasSane = FileManager.default.isExecutableFile(atPath: Files.sane.appendingP
         #expect(a.source(.glass)?.arguments.contains("--film-type=Positive Film") == false)
     }
 
+    /// The V700 to V850 as our patched driver describes them.
+    @Test func largeEpsonHasInfraredAndASecondFilmArea() throws {
+        let a = try ask("epson2") { set in
+            let wide = set.contains("--source=TPU8x10")
+            return """
+                --mode Lineart|Gray|Color|Infrared [Lineart]
+                --depth 8|16 [8]\(set.contains { $0.hasPrefix("--mode") } ? "" : " [inactive]")
+                --source Flatbed|Transparency Unit|TPU8x10 [Flatbed]
+                --resolution 300|600|1200|2400|4800|6400dpi [300]
+                -l 0..\(wide ? 203 : 150)mm [0]
+                -t 0..\(wide ? 254 : 247)mm [0]
+                -x 0..\(wide ? 203 : 150)mm [\(wide ? 203 : 150)]
+                -y 0..\(wide ? 254 : 247)mm [\(wide ? 254 : 247)]
+            """
+        }
+        #expect(a.source(.infrared)?.arguments == ["--source=Transparency Unit", "--mode=Infrared", "--depth=16"])  // the driver refuses it with the large area
+        #expect(a.source(.wideFilm)?.arguments == ["--source=TPU8x10", "--mode=Color", "--depth=16"])
+        #expect(a.source(.film)?.width == 150 && a.source(.wideFilm)?.width == 203)
+    }
+
+    @Test func makersDriver() throws {
+        let film = try #require(MakerScanner.source(.film, offered: IndexSet(50...12800), finest: 6400, deep: true, width: 68.6, height: 241.3))
+        #expect(film.resolutions == [400, 800, 1600, 3200, 6400] && film.bits == 16 && !film.straight)
+        #expect(MakerScanner.source(.film, offered: [300, 600], finest: 6400, deep: true, width: 68, height: 241) == nil)
+        #expect(MakerScanner.source(.film, offered: [], finest: 0, deep: true, width: 68, height: 241) == nil)
+    }
+
+    /// Asks macOS, and finds nothing: such a number does not exist.
+    @Test func aMissingMakersDriverIsNamed() async throws {
+        let known = KnownScanner(vendor: 0xffff, product: 0xffff, names: ["No scanner"], driver: MakerScanner.driver, level: .limited, reason: .none, film: true)
+        await #expect(throws: ScanError.needsMakerDriver("No scanner")) {
+            try await Task.detached { _ = try MakerScanner(known, seconds: 1) }.value
+        }
+    }
+
     @Test func nikonFilmScannerFocuses() throws {
         let a = try ask("coolscan3") { _ in """
             --negative[=(yes|no)] [no]
@@ -238,6 +275,18 @@ let hasSane = FileManager.default.isExecutableFile(atPath: Files.sane.appendingP
         #expect(source.resolution(atLeast: 400) == 600 && source.resolution(atLeast: 9600) == 600)
     }
 
+    @Test func refusesMoreThanATIFFCanHold() throws {
+        func ask(_ dpi: Int, _ width: Double, _ height: Double, _ light: Source.Light = .film) throws {
+            let s = Source(light: light, arguments: [], resolutions: [2400, 4800, 6400], left: 0, top: 0, width: 203, height: 254, perMillimetre: 1, bits: 16, straight: true)
+            _ = try ScanRequest(source: s, dpi: dpi, area: Area(x: 0, y: 0, width: width, height: height)).arguments()
+        }
+        #expect(throws: ScanError.tooLarge) { try ask(4800, 203, 254) }
+        #expect(throws: ScanError.tooLarge) { try ask(6400, 96, 121) }
+        try ask(4800, 96, 121)
+        try ask(2400, 203, 254)
+        try ask(4800, 203, 254, .infrared)  // one channel
+    }
+
     @Test func explainsWhatDriversSay() {
         #expect(ScanError.from("scanimage: open of device pixma failed: Invalid argument") == .notFound)
         #expect(ScanError.from("scanimage: open of device x failed: Device busy") == .busy)
@@ -266,7 +315,7 @@ let hasSane = FileManager.default.isExecutableFile(atPath: Files.sane.appendingP
 
     @Test func scansAndNeverOverwrites() throws {
         let f = try folder(), s = try FilmScanner.pretend()
-        defer { try? FileManager.default.removeItem(at: f); s.sane.cleanUp() }
+        defer { try? FileManager.default.removeItem(at: f); s.cleanUp() }
         let glass = try #require(s.abilities.source(.glass))
         let request = ScanRequest(source: glass, dpi: 150, area: Area(x: 10, y: 10, width: 50, height: 40)), file = f.appendingPathComponent("one.tif")
         let record = try s.job().run(request, to: file)
@@ -284,7 +333,7 @@ let hasSane = FileManager.default.isExecutableFile(atPath: Files.sane.appendingP
 
     @Test func cancelLeavesNothingBehind() throws {
         let f = try folder(), s = try FilmScanner.pretend(), job = s.job()
-        defer { try? FileManager.default.removeItem(at: f); s.sane.cleanUp() }
+        defer { try? FileManager.default.removeItem(at: f); s.cleanUp() }
         DispatchQueue.global().asyncAfter(deadline: .now() + 1) { job.cancel() }
         let request = ScanRequest(source: try slow(s), dpi: 300)
         #expect(throws: ScanError.cancelled) { try job.run(request, to: f.appendingPathComponent("x.tif")) }
@@ -293,7 +342,7 @@ let hasSane = FileManager.default.isExecutableFile(atPath: Files.sane.appendingP
 
     @Test func refusesASecondScanAndReportsErrors() throws {
         let f = try folder(), s = try FilmScanner.pretend(), job = s.job()
-        defer { try? FileManager.default.removeItem(at: f); s.sane.cleanUp() }
+        defer { try? FileManager.default.removeItem(at: f); s.cleanUp() }
         let request = ScanRequest(source: try slow(s), dpi: 300), done = DispatchSemaphore(value: 0)
         DispatchQueue.global().async { _ = try? job.run(request, to: f.appendingPathComponent("x.tif")); done.signal() }
         Thread.sleep(forTimeInterval: 0.5)
@@ -309,8 +358,8 @@ let hasSane = FileManager.default.isExecutableFile(atPath: Files.sane.appendingP
 
     @Test func endsAScanThatACrashLeftBehind() throws {
         let f = try folder(), s = try FilmScanner.pretend()
-        defer { try? FileManager.default.removeItem(at: f); s.sane.cleanUp() }
-        let left = s.sane.process(try ScanRequest(source: try slow(s), dpi: 600).arguments() + ["--format=tiff", "--output-file=\(f.path)/x.part"])
+        defer { try? FileManager.default.removeItem(at: f); s.cleanUp() }
+        let left = s.sane!.process(try ScanRequest(source: try slow(s), dpi: 600).arguments() + ["--format=tiff", "--output-file=\(f.path)/x.part"])
         left.standardError = FileHandle.nullDevice
         try left.run()
         let lock = f.appendingPathComponent("lock").path

@@ -110,6 +110,7 @@ public struct Sane: Sendable {
             if let glass = Words.glass.first(where: named.contains) { try add(.glass, glass) } else if named.isEmpty { try add(.glass, nil) }
             if let film = Words.film.first(where: named.contains) {
                 try add(.film, film)
+                if let wide = Words.wideFilm.first(where: named.contains) { try add(.wideFilm, wide) }
                 if let infrared = Words.infraredSource.first(where: named.contains) { try add(.infrared, infrared) } else { try add(.infrared, film, infraredMode: true) }
             }
         }
@@ -119,6 +120,11 @@ public struct Sane: Sendable {
 }
 
 extension Source {
+    /// The finest resolution and its whole fractions from 75 dpi, the coarsest first.
+    static func fractions(of finest: Int) -> [Int] {
+        [48, 24, 16, 12, 8, 6, 4, 3, 2, 1].filter { finest % $0 == 0 }.map { finest / $0 }.filter { $0 >= 75 }
+    }
+
     init?(light: Light, arguments: [String], options: [Option], bits: Int, straight: Bool) {
         guard let resolution = options["resolution"], let x = options["x"], let y = options["y"], let l = options["l"], let t = options["t"],
               case .range(let xs, _) = x.values, case .range(let ys, _) = y.values,
@@ -127,9 +133,8 @@ extension Source {
         switch resolution.values {
         case .numbers(let n): list = n.map { Int($0) }.sorted()
         case .range(let r, let step):  // the finest and its whole fractions, so that the scanner leaves out dots and invents none
-            let finest = Int(r.upperBound)
-            list = [48, 24, 16, 12, 8, 6, 4, 3, 2, 1].filter { finest % $0 == 0 }.map { finest / $0 }
-                .filter { $0 >= 75 && Double($0) >= r.lowerBound && (step <= 0 || (Double($0) - r.lowerBound).remainder(dividingBy: step) == 0) }
+            list = Self.fractions(of: Int(r.upperBound))
+                .filter { Double($0) >= r.lowerBound && (step <= 0 || (Double($0) - r.lowerBound).remainder(dividingBy: step) == 0) }
         default: return nil
         }
         guard !list.isEmpty else { return nil }

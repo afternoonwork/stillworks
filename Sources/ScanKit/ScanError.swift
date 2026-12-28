@@ -9,6 +9,8 @@ public enum ScanError: Error, Equatable, CustomStringConvertible {
     case busy
     case connection
     case needsFirmware
+    case needsMakerDriver(String)
+    case tooLarge
     case nothingUsable
     case notAvailable(String)
     case exists(String)
@@ -44,6 +46,8 @@ public enum ScanError: Error, Equatable, CustomStringConvertible {
         case .busy: "Another program is using the scanner. Quit Image Capture, Preview and the maker's software, then try again."
         case .connection: "The connection to the scanner failed. Switch the scanner off and on, check the cable, then try again."
         case .needsFirmware: "This scanner needs a firmware file from its maker."
+        case .needsMakerDriver(let name): "\(name) needs its maker's driver. Install the ICA scanner driver from the maker's website, then plug the scanner in again."
+        case .tooLarge: "This scan would be larger than 4 GB. Choose a lower resolution or a smaller area."
         case .nothingUsable: "The scanner answers, but its driver offers no way of scanning that Stillworks understands."
         case .notAvailable(let what): "This scanner does not offer \(what)."
         case .exists(let name): "\(name) already exists. Nothing was overwritten."

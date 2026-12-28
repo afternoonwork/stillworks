@@ -310,6 +310,32 @@ enum Sample {
         #expect(w.roll?[id]?.look.temperature != 0)
     }
 
+    @Test func largeSheetsUseTheOtherArea() async throws {
+        let wide = RawScan(width: 800, height: 1000, channels: 3, values: (0..<2_400_000).map { [20000, 9000, 5000][$0 % 3] })
+        let w = try await bench(RecordedScanner(film: Sample.film.colour, infrared: Sample.film.infrared, wideFilm: wide, dpi: Sample.dpi))
+        #expect(w.formats.contains(.sheet810) && w.canRemoveDust && w.currentStrip != nil)
+        w.findFrames(.sheet810)
+        #expect(w.currentStrip == nil && w.roll?.strips.isEmpty == true && !w.canRemoveDust)
+        await w.preview()
+        if w.currentStrip?.base == nil { w.pickClearFilm(x: 30, y: 30) }
+        #expect(w.currentStrip?.wide == true && w.toScan.count == 1 && w.problem == nil)
+        await w.scanPictures()
+        let scan = try #require(w.roll?.pictures.first?.scan)
+        #expect(scan.infrared == nil && abs(scan.frame.width - 800 / Sample.dpi * 25.4) < 0.2)
+
+        w.findFrames(nil)  // back to the holder, and the scanned sheet stays
+        #expect(w.currentStrip == nil && w.roll?.strips.count == 1)
+        await w.preview()
+        #expect(w.roll?.strips.count == 2 && w.currentStrip?.wide == nil && w.canRemoveDust)
+        await w.choose(try #require(w.roll?.strips.first?.id))
+        #expect(w.roll?.format == .sheet810 && !w.canRemoveDust)
+    }
+
+    @Test func otherScannersDoNotOfferLargeSheets() async throws {
+        let w = try await bench()
+        #expect(!w.formats.contains(.sheet810) && w.formats.contains(.sheet45) && Workbench().formats.contains(.sheet810))
+    }
+
     @Test func aFilmScannerWithOnePictureInView() async throws {
         let w = try await bench(Sample.one(picture: true))
         let guess = try #require(w.currentStrip?.base)

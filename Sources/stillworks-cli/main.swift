@@ -44,7 +44,7 @@ do {
         for s in found { print("\(s.names.joined(separator: " / "))  \(s.level.rawValue)\(s.reason == .none ? "" : ", \(s.reason.rawValue)")\(s.film ? "  film" : "")") }
     case "abilities":
         let s = try connect()
-        defer { s.sane.cleanUp() }
+        defer { s.cleanUp() }
         print(s.name)
         try json(s.abilities)
     case "scan" where words.count == 4 || words.count == 8:
@@ -52,7 +52,7 @@ do {
         let numbers = words[4...].compactMap(Double.init)
         guard numbers.count == words.count - 4 else { fail(help) }
         let s = try connect()
-        defer { s.sane.cleanUp() }
+        defer { s.cleanUp() }
         guard let source = s.abilities.source(light) else { throw ScanError.notAvailable(light.rawValue) }
         let job = s.job()
         signal(SIGINT, SIG_IGN)

@@ -19,6 +19,9 @@ public struct ScanRequest: Sendable {
         guard a.x >= 0, a.y >= 0, a.width >= 1, a.height >= 1, a.x + a.width <= source.width + 0.01, a.y + a.height <= source.height + 0.01 else {
             throw ScanError.notAvailable("this area")
         }
+        // scanimage writes TIFF files, whose sizes have 32 bits
+        let mm = Double(dpi) / 25.4, bytes = a.width * mm * a.height * mm * Double((source.light == .infrared ? 1 : 3) * source.bits / 8)
+        guard bytes < Double(UInt32.max) - 4096 else { throw ScanError.tooLarge }
         func units(_ mm: Double) -> String { source.perMillimetre == 1 ? String(format: "%.3f", mm) : String(Int((mm * source.perMillimetre).rounded(.down))) }
         // the driver may reset the resolution when the source changes, so the source's arguments come first
         return source.arguments + ["--resolution=\(dpi)", "-l", units(source.left + a.x), "-t", units(source.top + a.y), "-x", units(a.width), "-y", units(a.height)]
@@ -50,13 +53,13 @@ public struct ScanRecord: Codable, Sendable, Equatable {
 
 /// One scan. Make a new one for each.
 public final class ScanJob: @unchecked Sendable {
-    let sane: Sane, scanner: String
+    let sane: Sane?, maker: MakerScanner?, scanner: String  // one of the two drives it
     var stallSeconds = 180.0  // the lamp warms up and the scanner measures itself without sending anything
     var cancelSeconds = 60.0
     private let lock = NSLock()
     private var wantsCancel = false
 
-    public init(sane: Sane, scanner: String) { self.sane = sane; self.scanner = scanner }
+    init(sane: Sane?, maker: MakerScanner? = nil, scanner: String) { (self.sane, self.maker, self.scanner) = (sane, maker, scanner) }
 
     /// The driver ends the scan properly and sends the carriage home. That can take some seconds.
     public func cancel() { lock.withLock { wantsCancel = true } }
@@ -75,12 +78,17 @@ public final class ScanJob: @unchecked Sendable {
         defer { try? manager.removeItem(at: part) }
 
         let started = Date()
-        let said = try scan(arguments + ["--format=tiff", "--progress", "--output-file=\(part.path)"], one, progress)
-        let missing = try lines(said)
+        var missing = 0
+        if let maker {
+            if cancelled { throw ScanError.cancelled }
+            try maker.scan(request, to: part, stall: stallSeconds, cancelled: { self.cancelled }, progress: progress)
+        } else if let sane {
+            missing = try lines(scan(sane, arguments + ["--format=tiff", "--progress", "--output-file=\(part.path)"], one, progress))
+        }
         let (width, height, bits) = try size(of: part)
         // what really arrived: drivers round, and the 8800F promises 297 mm of film but lights only 250
         let a = Area(x: request.area?.x ?? 0, y: request.area?.y ?? 0, width: Double(width) / Double(request.dpi) * 25.4, height: Double(height) / Double(request.dpi) * 25.4)
-        let record = ScanRecord(file: file.lastPathComponent, scanned: started, scanner: scanner, driver: sane.driver, light: request.source.light, arguments: arguments,
+        let record = ScanRecord(file: file.lastPathComponent, scanned: started, scanner: scanner, driver: sane?.driver ?? MakerScanner.driver, light: request.source.light, arguments: arguments,
                                 dpi: request.dpi, area: a, pixels: [width, height], bits: bits, straight: request.source.straight,
                                 seconds: (Date().timeIntervalSince(started) * 10).rounded() / 10, missingLines: missing)
         let encoder = JSONEncoder()
@@ -92,7 +100,7 @@ public final class ScanJob: @unchecked Sendable {
         return record
     }
 
-    private func scan(_ arguments: [String], _ one: OneAtATime, _ progress: @Sendable (Double) -> Void) throws -> String {
+    private func scan(_ sane: Sane, _ arguments: [String], _ one: OneAtATime, _ progress: @Sendable (Double) -> Void) throws -> String {
         if cancelled { throw ScanError.cancelled }
         // A file and no pipe: if the app dies, a closed pipe counts as Ctrl+C for scanimage, and the next real one
         // then cuts the scan off so hard that the 8800F had to be switched off and on.

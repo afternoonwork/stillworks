@@ -22,6 +22,10 @@ public struct Frame: Codable, Sendable, Equatable {
 public enum FilmFormat: String, Codable, Sendable, CaseIterable {
     case small = "24x36", half = "24x18", panorama = "24x65"
     case f645 = "6x4.5", f66 = "6x6", f67 = "6x7", f68 = "6x8", f69 = "6x9", f612 = "6x12", f617 = "6x17"
+    case sheet45 = "4x5in", sheet810 = "8x10in"
+
+    /// One picture per sheet. Only looked for on request.
+    var isSheet: Bool { self == .sheet45 || self == .sheet810 }
 
     /// Shortest, usual and longest picture in mm.
     var length: (least: Double, usual: Double, most: Double) {
@@ -36,6 +40,8 @@ public enum FilmFormat: String, Codable, Sendable, CaseIterable {
         case .f69: (81, 84, 87)
         case .f612: (107, 112, 121)
         case .f617: (164, 168, 173)
+        case .sheet45: (94, 120, 128)
+        case .sheet810: (194, 245, 254)
         }
     }
     /// Steps from picture to picture that sprocket holes allow: 8, 4 or 14 holes of 4.75 mm. Film without holes has none.
@@ -248,6 +254,13 @@ public struct FilmPreview: Sendable {
         if single {
             return Found(frames: [Frame(x: 0, y: 0, width: Double(raw.width) / mm, height: Double(raw.height) / mm)], format: .small)
         }
+        if wanted == .sheet810 {  // it fills the whole area
+            return Found(frames: [Frame(x: 0, y: 0, width: Double(raw.width) / mm, height: Double(raw.height) / mm)], format: wanted)
+        }
+        if wanted == .sheet45 {
+            // shortcut: two slides one behind the other count as one opening, see findOpenings. Split them there when somebody has such a holder.
+            return Found(frames: openings.map { Frame(x: $0.x - 0.5, y: $0.top - 0.5, width: $0.width + 1, height: $0.film - $0.top + 1) }, format: wanted)
+        }
         var out = Found()
         for o in openings {
             let one = o.medium ? loose(o, roll, wanted) : even(o, roll, wanted)
@@ -365,7 +378,7 @@ public struct FilmPreview: Sendable {
         let rows = (0...n).map { Double($0 * (to - from)) / Double(n) }, s = sums(clear)
         func sum(_ row: Double) -> Float { let i = min(Int(row), clear.count - 1); return s[i] + Float(row - Double(i)) * clear[i] }  // a step may be shorter than a pixel
         let share = (0..<n).map { (sum(rows[$0 + 1]) - sum(rows[$0])) / Float(rows[$0 + 1] - rows[$0]) }
-        let formats = wanted.map { [$0] } ?? FilmFormat.allCases.filter { $0.pitches.isEmpty }
+        let formats = wanted.map { [$0] } ?? FilmFormat.allCases.filter { $0.pitches.isEmpty && !$0.isSheet }
         let tried = formats.map { ($0, Layout(share, $0.length, step)) }
         guard let (format, best) = tried.max(by: { $0.1.score < $1.1.score }) else { return Found() }
         var out = Found(format: format)
@@ -390,7 +403,8 @@ public struct FilmPreview: Sendable {
         let all = empty.reduce(0, +) / 3
         let o = openings.min { abs($0.x + $0.width / 2 - f.x - f.width / 2) + ($0.top...$0.bottom ~= f.y + f.height / 2 ? 0 : 1000)
             < abs($1.x + $1.width / 2 - f.x - f.width / 2) + ($1.top...$1.bottom ~= f.y + f.height / 2 ? 0 : 1000) }
-        let medium = f.width > 45
+        let medium = f.width > 45, sheet = f.width > 80
+        if sheet && o == nil { return Crop() }  // no holder in view
         func holder(_ x: Int, _ y: Int, _ m: Float) -> Bool {
             guard medium, let o else { return m < Self.dark * all }  // dense film can be nearly as dark as a holder, so go by where the opening is
             let at = (f.x + (Double(x) + 0.5) / px, f.y + (Double(y) + 0.5) / px)
@@ -403,7 +417,7 @@ public struct FilmPreview: Sendable {
             border[i] = edge[i] || (roll.kind == .slide ? m < 0.012 * all : (0..<3).allSatisfy { abs(v[$0] / roll.base[$0] - 1) < 0.15 })
         } }
         func usual(_ height: Double) -> (Double, Double) {
-            let fits = FilmFormat.allCases.filter { $0.pitches.isEmpty == medium && $0.length.usual <= height + 0.5 && height < $0.length.most + 6 }
+            let fits = FilmFormat.allCases.filter { !$0.isSheet && $0.pitches.isEmpty == medium && $0.length.usual <= height + 0.5 && height < $0.length.most + 6 }
             return fits.max { $0.length.usual < $1.length.usual }.map { ($0.length.least, $0.length.usual) } ?? (height - 0.8, height)
         }
         func ends(across: Bool) -> (Double, Double) {
@@ -416,7 +430,8 @@ public struct FilmPreview: Sendable {
                 }
                 return (((0..<zone).last(where: full) ?? -1) + 1, ((0..<zone).last { full(length - 1 - $0) } ?? -1) + 1)
             }
-            var (a, b) = cuts(border)
+            var (a, b) = cuts(sheet ? edge : border)  // the border of a sheet stays, only the holder goes
+            if sheet { return ((Double(a) + margin * px) / Double(length), 1 - (Double(b) + margin * px) / Double(length)) }
             if Double(length - a - b) < size.0 * px {  // a dark picture looks like border, so trust only the holder and the usual size
                 let spare = max(Double(length) - size.1 * px, 0) / 2, (c, d) = roll.kind == .slide && !medium ? (0, 0) : cuts(edge)  // a night slide is as black as the holder
                 (a, b) = (max(min(a, Int(spare)), c), max(min(b, Int(spare)), d))
