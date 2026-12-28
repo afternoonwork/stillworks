@@ -19,6 +19,7 @@
 
 - Prints: one at a time from the glass, 300 or 600 dpi, also with scanners that have no light for film. Tried with one real page on the 8800F, everything else is drawn: white, grey and black lids, a page in the corner or free on the glass, A4 over nearly all of it.
 
+- The drivers with the second patch, on the 8800F (2026-12-28): the whole film area at 300 dpi (19 s), 8 frames of 35mm colour negatives found; infrared at 600 dpi, 80 x 80 mm (35 s). No missing lines.
 - Sheet film (4x5 and 8x10 inch), infrared for the large Epsons, and the Epson V500, V550 and V600 through Epson's own driver. All of it drawn or worked out from the drivers only.
 
 ## Known limits
@@ -35,7 +36,6 @@
 
 ## Not tested
 - The Epson V500, V550 and V600: whether macOS and Epson's driver do what their descriptions say. Infrared and 8x10 on a real V700, V750, V800 or V850. Real sheet film.
-- The rebuilt drivers with the 8800F.
 - Film scanners: only a drawn picture was used.
 - Any other scanner, so also none without a film light. A real scanner on Apple silicon. The words of the drivers other than pixma.
 - Unplugging during a scan.
