@@ -29,7 +29,7 @@ let hasSane = FileManager.default.isExecutableFile(atPath: Files.sane.appendingP
         #expect(find(0x04a9, 0x1908)?.level == .expected)  // 9000F
         #expect(find(0x0686, 0x400e)?.driver == "avision")  // the last model of its maker in SANE's file
         #expect(find(0x04b8, 0x012c)?.driver == "epson2")  // V700, also in the older epson driver
-        for v in [0x0130, 0x013a, 0x013b] as [UInt16] {  // V500, V600, V550: not in SANE
+        for v in [0x0116, 0x0118, 0x0119, 0x0121, 0x0122, 0x012d, 0x012e, 0x012f, 0x0130, 0x0131, 0x013a, 0x013b, 0x0142, 0x014a, 0x080a] as [UInt16] {  // Epsons that are not in SANE
             #expect(find(0x04b8, v)?.driver == MakerScanner.driver && find(0x04b8, v)?.level == .limited && find(0x04b8, v)?.film == true)
         }
         #expect(find(0x04a9, 0x2228)?.reason == .damage)  // 4400F
