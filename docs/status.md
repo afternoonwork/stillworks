@@ -43,7 +43,13 @@
 - A real VoiceOver user, and somebody who works with the keys only.
 
 ## Next
-- Step 5: 8-bit and odd resolutions, measurement without film, "Test my scanner".
+A stage starts when the one before it has reached its goal, not on a date.
+
+- **A. Safe to share.** Step 5: 8-bit and odd resolutions, measurement without film, "Test my scanner". Final app identifier, a signature from Apple, a disk image with the complete source of the drivers beside it. Goal: a stranger can install it and send a report.
+- **B. Free beta.** Volunteers test their scanners. Goal: 5 film scanners confirmed, one of them on Apple silicon, and no known fault that loses scans.
+- **C. Ready to sell.** Licence, shop, website, legal texts, a `LICENSE` file. Goal: one real purchase works from end to end.
+- **D. Version 1.0.** Only confirmed scanners are advertised.
+- **E. After that.** Each new macOS is tested while it is in beta. The EU's Cyber Resilience Act applies in full from 2027-12-11.
 
 ## To consider, not decided
 - Real document scanning: PDF, several pages in one file, text recognition, straightening. Only then would "Document" be the right name.
