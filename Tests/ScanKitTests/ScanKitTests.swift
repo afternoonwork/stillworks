@@ -33,6 +33,9 @@ let hasSane = FileManager.default.isExecutableFile(atPath: Files.sane.appendingP
             #expect(find(0x04b8, v)?.driver == MakerScanner.driver && find(0x04b8, v)?.level == .limited && find(0x04b8, v)?.film == true)
         }
         #expect(find(0x04a9, 0x2228)?.reason == .damage)  // 4400F
+        let slides = find(0x05e3, 0x0142)  // one number for several slide scanners
+        #expect(slides?.driver == "pieusb" && slides?.level == .limited)
+        #expect(slides?.names.contains("PIE PowerSlide 5000") == true && slides?.names.contains { $0.contains("DigitDia 5000") } == false)
     }
 
     @Test func everyUsableScannerHasADriverAndNoOtherHas() {
