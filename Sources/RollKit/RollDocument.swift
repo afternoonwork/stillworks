@@ -50,6 +50,7 @@ public struct Strip: Codable, Sendable, Equatable, Identifiable {
     public var format: FilmFormat?
     public var hidden = false
     public var curved: Bool?  // see Roll
+    var wide: Bool?  // scanned with the larger film area, whose places are not those of the usual one
     public var pictures: [Picture] = []
 }
 

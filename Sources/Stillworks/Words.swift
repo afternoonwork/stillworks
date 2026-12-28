@@ -23,6 +23,8 @@ extension FilmFormat {
         case .small: "24 × 36"
         case .half: "24 × 18"
         case .panorama: "24 × 65"
+        case .sheet45: "4 × 5″"
+        case .sheet810: "8 × 10″"
         default: rawValue.replacingOccurrences(of: "x", with: " × ")
         }
     }
@@ -88,9 +90,12 @@ private func scanExplanation(_ e: ScanError) -> Explanation {
     case .busy: Explanation("Another app is using the scanner", "Quit Image Capture, Preview and the maker’s software, then try again.")
     case .connection: Explanation("The connection to the scanner failed", "Check the cable, switch the scanner off and on, then try again.")
     case .needsFirmware: Explanation("This scanner cannot be used yet", "It needs a firmware file from its maker, and Stillworks cannot load one.")
+    case .needsMakerDriver(let name): Explanation("The driver for \(name) is missing", "Install the ICA scanner driver from the maker’s website, then plug the scanner in again.")
+    case .tooLarge: Explanation("This scan would be larger than 4 GB", "Choose a lower resolution or a smaller frame.")
     case .nothingUsable: Explanation("This scanner cannot be used", "It answers, but its driver offers no way of scanning that Stillworks understands.")
     case .notAvailable("film"): Explanation("This scanner cannot scan film", "It has no light for film.")
     case .notAvailable("prints"): Explanation("This scanner cannot scan prints", "It only takes film.")
+    case .notAvailable("8x10"): Explanation("This scanner cannot scan 8 × 10″ film", "Choose another format.")
     case .notAvailable: Explanation("The scanner cannot use these settings", "Choose another resolution, then try again.")
     case .exists: Explanation("A file with this name already exists", "Nothing was replaced. Choose another name or folder.")
     case .otherScanRunning: Explanation("A scan is still running", "Wait until it is done or stop it.")

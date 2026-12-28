@@ -25,15 +25,15 @@ extension ScanJob: ScanTask {}
 /// Plays back a scan of the whole film area, or of the glass, as if it were a scanner, for tests and for work on the app without one.
 public struct RecordedScanner: ScanDevice {
     public let name = "Recording", level = Level.limited, abilities: Abilities
-    let film: RawScan?, infrared: RawScan?, glass: RawScan?, dpi: Double, seconds: Double
+    let film: RawScan?, infrared: RawScan?, glass: RawScan?, wideFilm: RawScan?, dpi: Double, seconds: Double
 
-    public init(film: RawScan? = nil, infrared: RawScan? = nil, glass: RawScan? = nil, dpi: Double, seconds: Double = 0) {
-        (self.film, self.infrared, self.glass, self.dpi, self.seconds) = (film, infrared, glass, dpi, seconds)
+    public init(film: RawScan? = nil, infrared: RawScan? = nil, glass: RawScan? = nil, wideFilm: RawScan? = nil, dpi: Double, seconds: Double = 0) {
+        (self.film, self.infrared, self.glass, self.wideFilm, self.dpi, self.seconds) = (film, infrared, glass, wideFilm, dpi, seconds)
         func source(_ light: Source.Light, _ scan: RawScan?) -> Source? {
             scan.map { Source(light: light, arguments: [], resolutions: [150, 300, 600, 1200, 2400], left: 0, top: 0, width: Double($0.width) * 25.4 / dpi,
                               height: Double($0.height) * 25.4 / dpi, perMillimetre: 1, bits: 16, straight: true) }
         }
-        abilities = Abilities(sources: [source(.film, film), source(.infrared, infrared), source(.glass, glass)].compactMap(\.self))
+        abilities = Abilities(sources: [source(.film, film), source(.infrared, infrared), source(.glass, glass), source(.wideFilm, wideFilm)].compactMap(\.self))
     }
 
     public func task() -> any ScanTask { Playback(scanner: self) }
@@ -47,7 +47,7 @@ public struct RecordedScanner: ScanDevice {
         func cancel() { lock.withLock { stopped = true } }
 
         func run(_ request: ScanRequest, to file: URL, progress: @escaping @Sendable (Double) -> Void) throws -> ScanRecord {
-            let from = switch request.source.light { case .film: scanner.film!; case .infrared: scanner.infrared!; case .glass: scanner.glass! }
+            let from = switch request.source.light { case .film: scanner.film!; case .infrared: scanner.infrared!; case .glass: scanner.glass!; case .wideFilm: scanner.wideFilm! }
             let area = request.area ?? Area(x: 0, y: 0, width: request.source.width, height: request.source.height)
             let scale = scanner.dpi / Double(request.dpi), pixels = Double(request.dpi) / 25.4
             let w = Int(area.width * pixels), h = Int(area.height * pixels)

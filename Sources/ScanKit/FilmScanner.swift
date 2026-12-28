@@ -3,7 +3,7 @@ import Foundation
 /// A scanner that is plugged in and may be used.
 public struct FilmScanner: Sendable {
     public let known: KnownScanner
-    public let sane: Sane
+    let sane: Sane?, maker: MakerScanner?  // one of the two drives it
     public let abilities: Abilities
     public var name: String { known.names[0] }
 
@@ -16,8 +16,12 @@ public struct FilmScanner: Sendable {
     public static func connect(_ known: KnownScanner) throws -> FilmScanner {
         guard known.level != .unsupported else { throw ScanError.unsupported(known.names[0], known.reason) }
         try OneAtATime().done()  // refuses while a scan runs, and ends one that a crash left behind
+        if known.driver == MakerScanner.driver {
+            let maker = try MakerScanner(known)
+            do { return FilmScanner(known: known, sane: nil, maker: maker, abilities: try maker.abilities()) } catch { maker.close(); throw error }
+        }
         let sane = try Sane(driver: known.driver, usb: USBNumber(vendor: known.vendor, product: known.product))
-        do { return FilmScanner(known: known, sane: sane, abilities: try sane.abilities()) } catch {
+        do { return FilmScanner(known: known, sane: sane, maker: nil, abilities: try sane.abilities()) } catch {
             sane.cleanUp()
             throw error as? ScanError == .notFound ? ScanError.notReady : error  // macOS sees it, the driver does not yet
         }
@@ -27,8 +31,10 @@ public struct FilmScanner: Sendable {
     public static func pretend(folder: URL? = nil) throws -> FilmScanner {
         let known = KnownScanner(vendor: 0, product: 0, names: ["Pretend scanner"], driver: "test", level: .limited, reason: .none, film: false)
         let sane = try Sane(driver: "test", folder: folder)
-        return FilmScanner(known: known, sane: sane, abilities: try sane.abilities())
+        return FilmScanner(known: known, sane: sane, maker: nil, abilities: try sane.abilities())
     }
 
-    public func job() -> ScanJob { ScanJob(sane: sane, scanner: name) }
+    public func job() -> ScanJob { ScanJob(sane: sane, maker: maker, scanner: name) }
+
+    public func cleanUp() { sane?.cleanUp(); maker?.close() }
 }

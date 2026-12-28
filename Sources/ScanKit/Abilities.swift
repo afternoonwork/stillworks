@@ -2,7 +2,9 @@ import Foundation
 
 /// What a scanner can do in one way of scanning, in our words, with the driver's own words kept for the command.
 public struct Source: Sendable, Equatable, Codable {
-    public enum Light: String, Sendable, Codable { case glass, film, infrared }
+    public enum Light: String, Sendable, Codable { case glass, film, infrared
+        case wideFilm  // a second, larger film area with a lens of its own, for 8x10 inch sheets
+    }
 
     public let light: Light
     public let arguments: [String]  // source, mode, depth and a straight brightness curve, in the order the driver needs
@@ -45,6 +47,7 @@ enum Words {
 
     /// Several names for film, the plainest first: positive film is never turned into a picture by the driver.
     static let film = ["Transparency Unit", "Transparency Adapter", "Transparency", "TMA Slides"]
+    static let wideFilm = ["TPU8x10"]
     static let infraredSource = ["Transparency Adapter Infrared"]
     static let glass = ["Flatbed", "Normal"]
     static let colour = ["48 bits color", "Color (48 bits)", "Color", "color"]

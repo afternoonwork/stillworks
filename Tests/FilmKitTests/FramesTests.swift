@@ -68,6 +68,34 @@ func expect(_ found: FilmPreview.Found, _ x: Double, _ width: Double, _ pictures
         expect(found, 60, 56.8, pictures)
     }
 
+    @Test(arguments: [FilmKind.colour, .slide]) func sheets(_ kind: FilmKind) throws {
+        var film = DrawnFilm(kind)
+        for x in [5.0, 108] {
+            film.film(x, 25, 96, 121)
+            film.picture(x + 3, 28, 90, 115)
+        }
+        let p = film.preview(), roll = Roll(kind: kind, empty: p.empty, base: kind == .slide ? p.empty : DrawnFilm.base)
+        let found = p.frames(roll, wanted: .sheet45)
+        #expect(found.format == .sheet45 && found.frames.count == 2)
+        for (f, x) in zip(found.frames, [5.0, 108]) {  // the whole sheet; a slide's border is as black as the holder, so there at least the picture
+            let border = kind == .slide ? 3.0 : 0
+            #expect(abs(f.x + 0.5 - x - border) < 0.6 && abs(f.width - 97 + 2 * border) < 1 && abs(f.y - 24.5 - border) < 0.6 && abs(f.height - 122 + 2 * border) < 1.2)
+        }
+
+        let f = try #require(found.frames.first), c = p.picture(in: p.scan(of: f), frame: f, dpi: film.dpi, roll: roll)
+        #expect(c.left < 0.03 && c.top < 0.03 && c.right > 0.97 && c.bottom > 0.97)  // only the holder goes
+    }
+
+    @Test func aSheetOverTheWholeArea() throws {
+        var film = DrawnFilm(.colour, width: 203, height: 254)
+        film.film(0, 0, 203, 254)
+        film.picture(5, 5, 193, 244)
+        let p = film.preview(), roll = Roll(kind: .colour, empty: p.empty, base: try p.clearFilm(x: 2, y: 100))
+        let f = try #require(p.frames(roll, wanted: .sheet810).frames.first)
+        #expect(abs(f.width - 203) < 0.5 && abs(f.height - 254) < 0.5)
+        #expect(p.picture(in: p.raw, frame: f, dpi: film.dpi, roll: roll) == Crop())
+    }
+
     @Test func aGapWithALightLeak() throws {  // a leak darkens half of each gap on the negative, the pictures must still not be joined
         var film = DrawnFilm(.colour, dpi: 150)
         film.film(60, 25, 56.8, 186)
