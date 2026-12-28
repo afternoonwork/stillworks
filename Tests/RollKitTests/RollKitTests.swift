@@ -159,6 +159,16 @@ enum Sample {
         #expect(Workbench(device: Sample.scanner()).kinds == [.colour, .blackWhite, .slide])
     }
 
+    /// Some scanners send infrared only together with the colours.
+    @Test func dustFromOneScan() async throws {
+        let w = try await bench(RecordedScanner(film: Sample.film.colour, infrared: Sample.film.infrared, dpi: Sample.dpi, together: true))
+        w.set(\.dpi, 600)
+        #expect(w.canRemoveDust)
+        await w.scanPictures()
+        let scans = w.roll?.pictures.compactMap(\.scan) ?? []
+        #expect(w.problem == nil && scans.count == 4 && scans.allSatisfy { $0.clean != nil && $0.infrared != nil })
+    }
+
     @Test func dustOnlyWhereItCanBeFound() async throws {
         let w = try await bench(dpi: 300)
         #expect(!w.canRemoveDust && w.dustResolution == 600)

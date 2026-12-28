@@ -11,7 +11,8 @@ public struct ScanRequest: Sendable {
     public let source: Source
     public let dpi: Int
     public let area: Area?  // nil is everything
-    public init(source: Source, dpi: Int, area: Area? = nil) { self.source = source; self.dpi = dpi; self.area = area }
+    public let infrared: URL?  // where to put the infrared picture of the same scan, only for scanners with `Abilities.together`
+    public init(source: Source, dpi: Int, area: Area? = nil, infrared: URL? = nil) { (self.source, self.dpi, self.area, self.infrared) = (source, dpi, area, infrared) }
 
     func arguments() throws -> [String] {
         guard source.resolutions.contains(dpi) else { throw ScanError.notAvailable("\(dpi) dpi") }
@@ -53,13 +54,16 @@ public struct ScanRecord: Codable, Sendable, Equatable {
 
 /// One scan. Make a new one for each.
 public final class ScanJob: @unchecked Sendable {
-    let sane: Sane?, maker: MakerScanner?, scanner: String  // one of the two drives it
+    let sane: Sane?, maker: MakerScanner?, plenka: Plenka?, scanner: String  // one of the three drives it
     var stallSeconds = 180.0  // the lamp warms up and the scanner measures itself without sending anything
     var cancelSeconds = 60.0
     private let lock = NSLock()
     private var wantsCancel = false
 
-    init(sane: Sane?, maker: MakerScanner? = nil, scanner: String) { (self.sane, self.maker, self.scanner) = (sane, maker, scanner) }
+    init(sane: Sane?, maker: MakerScanner? = nil, plenka: Plenka? = nil, scanner: String) {
+        (self.sane, self.maker, self.plenka, self.scanner) = (sane, maker, plenka, scanner)
+        if plenka != nil { cancelSeconds = 240 }  // it only stops while the picture arrives, and measures itself for a while before
+    }
 
     /// The driver ends the scan properly and sends the carriage home. That can take some seconds.
     public func cancel() { lock.withLock { wantsCancel = true } }
@@ -69,44 +73,81 @@ public final class ScanJob: @unchecked Sendable {
     @discardableResult
     public func run(_ request: ScanRequest, to file: URL, progress: @escaping @Sendable (Double) -> Void = { _ in }) throws -> ScanRecord {
         let manager = FileManager.default
-        let part = file.appendingPathExtension("part"), side = file.deletingPathExtension().appendingPathExtension("json")
-        for f in [file, side] where manager.fileExists(atPath: f.path) { throw ScanError.exists(f.lastPathComponent) }
-        let arguments = try request.arguments()
+        func side(_ f: URL) -> URL { f.deletingPathExtension().appendingPathExtension("json") }
+        let request = plenka != nil && request.source.light != .glass ? Plenka.reachable(request) : request
+        let part = file.appendingPathExtension("part"), dark = request.infrared?.appendingPathExtension("part")
+        for f in [file, request.infrared].compactMap(\.self).flatMap({ [$0, side($0)] }) where manager.fileExists(atPath: f.path) { throw ScanError.exists(f.lastPathComponent) }
+        if request.infrared != nil, plenka == nil || request.source.light != .film { throw ScanError.notAvailable("infrared together with this picture") }
+        var arguments = try request.arguments(), driver = sane?.driver ?? MakerScanner.driver
         try manager.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         let one = try OneAtATime()
         defer { one.done() }
-        defer { try? manager.removeItem(at: part) }
+        defer { for f in [part, dark].compactMap(\.self) { try? manager.removeItem(at: f) } }
 
         let started = Date()
         var missing = 0
-        if let maker {
+        if let plenka, request.source.light == .glass {
+            if cancelled { throw ScanError.cancelled }
+            let epson = try MakerScanner(plenka.known)
+            defer { epson.close() }
+            guard let glass = try epson.abilities().source(.glass), glass.resolutions.contains(request.dpi) else { throw ScanError.notAvailable("\(request.dpi) dpi") }
+            try epson.scan(request, to: part, stall: stallSeconds, cancelled: { self.cancelled }, progress: progress)
+        } else if let plenka {
+            // plenka wants names that end in .tiff and gives the infrared picture a name of its own
+            let folder = file.deletingLastPathComponent().appendingPathComponent(".plenka-\(UUID().uuidString)")
+            try manager.createDirectory(at: folder, withIntermediateDirectories: true)
+            defer { try? manager.removeItem(at: folder) }
+            arguments = try Plenka.arguments(request, to: folder.appendingPathComponent("scan.tiff"))
+            driver = Plenka.driver
+            _ = try scan(plenka.process(arguments), log: plenka.home.appendingPathComponent("log.txt"), one, progress,
+                         fraction: { Plenka.fraction($0, passes: dark == nil ? 1 : 2) }, error: { _, text in Plenka.error(text) })
+            arguments.removeLast(2)  // the folder is gone after the scan
+            try manager.moveItem(at: folder.appendingPathComponent("scan.tiff"), to: part)
+            if let dark { try manager.moveItem(at: folder.appendingPathComponent("scan-ir.tiff"), to: dark) }
+        } else if let maker {
             if cancelled { throw ScanError.cancelled }
             try maker.scan(request, to: part, stall: stallSeconds, cancelled: { self.cancelled }, progress: progress)
         } else if let sane {
-            missing = try lines(scan(sane, arguments + ["--format=tiff", "--progress", "--output-file=\(part.path)"], one, progress))
+            missing = try lines(scan(sane.process(arguments + ["--format=tiff", "--progress", "--output-file=\(part.path)"]), log: sane.configuration.appendingPathComponent("log.txt"), one, progress,
+                                     fraction: Self.fraction, error: { p, text in
+                let error = sane.error(p, text)
+                return error == .notFound && USB.scanners().contains(where: { $0.driver == sane.driver }) ? .notReady : error
+            }))
         }
-        let (width, height, bits) = try size(of: part)
-        // what really arrived: drivers round, and the 8800F promises 297 mm of film but lights only 250
-        let a = Area(x: request.area?.x ?? 0, y: request.area?.y ?? 0, width: Double(width) / Double(request.dpi) * 25.4, height: Double(height) / Double(request.dpi) * 25.4)
-        let record = ScanRecord(file: file.lastPathComponent, scanned: started, scanner: scanner, driver: sane?.driver ?? MakerScanner.driver, light: request.source.light, arguments: arguments,
-                                dpi: request.dpi, area: a, pixels: [width, height], bits: bits, straight: request.source.straight,
-                                seconds: (Date().timeIntervalSince(started) * 10).rounded() / 10, missingLines: missing)
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        encoder.dateEncodingStrategy = .iso8601
-        try encoder.encode(record).write(to: side, options: .withoutOverwriting)
-        do { try place(part, file) } catch { try? manager.removeItem(at: side); throw error }
-        progress(1)
-        return record
+        let seconds = (Date().timeIntervalSince(started) * 10).rounded() / 10
+        /// Writes what is known beside the file, then gives the file its name.
+        func finish(_ part: URL, _ file: URL, _ light: Source.Light) throws -> ScanRecord {
+            let (width, height, bits) = try size(of: part)
+            // what really arrived: drivers round, and the 8800F promises 297 mm of film but lights only 250
+            let a = Area(x: request.area?.x ?? 0, y: request.area?.y ?? 0, width: Double(width) / Double(request.dpi) * 25.4, height: Double(height) / Double(request.dpi) * 25.4)
+            let record = ScanRecord(file: file.lastPathComponent, scanned: started, scanner: scanner, driver: driver, light: light, arguments: arguments,
+                                    dpi: request.dpi, area: a, pixels: [width, height], bits: bits, straight: request.source.straight,
+                                    seconds: seconds, missingLines: missing)
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+            encoder.dateEncodingStrategy = .iso8601
+            try encoder.encode(record).write(to: side(file), options: .withoutOverwriting)
+            do { try place(part, file) } catch { try? manager.removeItem(at: side(file)); throw error }
+            return record
+        }
+        // the infrared picture first: a colour picture that is there is complete
+        if let dark, let infrared = request.infrared { _ = try finish(dark, infrared, .infrared) }
+        do {
+            let record = try finish(part, file, request.source.light)
+            progress(1)
+            return record
+        } catch {
+            if let infrared = request.infrared { for f in [infrared, side(infrared)] { try? manager.removeItem(at: f) } }
+            throw error
+        }
     }
 
-    private func scan(_ sane: Sane, _ arguments: [String], _ one: OneAtATime, _ progress: @Sendable (Double) -> Void) throws -> String {
+    private func scan(_ p: Process, log: URL, _ one: OneAtATime, _ progress: @Sendable (Double) -> Void,
+                      fraction: (String) -> Double?, error: (Process, String) -> ScanError) throws -> String {
         if cancelled { throw ScanError.cancelled }
         // A file and no pipe: if the app dies, a closed pipe counts as Ctrl+C for scanimage, and the next real one
         // then cuts the scan off so hard that the 8800F had to be switched off and on.
-        let log = sane.configuration.appendingPathComponent("log.txt")
         FileManager.default.createFile(atPath: log.path, contents: nil)
-        let p = sane.process(arguments)
         p.standardOutput = FileHandle.nullDevice
         p.standardError = try FileHandle(forWritingTo: log)
         func said() -> String { String(decoding: (try? Data(contentsOf: log)) ?? Data(), as: UTF8.self) }
@@ -117,7 +158,7 @@ public final class ScanJob: @unchecked Sendable {
             Thread.sleep(forTimeInterval: 0.1)
             let text = said()
             if text.utf8.count != before { before = text.utf8.count; news = Date() }
-            if let fraction = Self.fraction(text) { progress(min(fraction, 0.999)) }
+            if let fraction = fraction(text) { progress(min(fraction, 0.999)) }
             stalled = -news.timeIntervalSinceNow > stallSeconds
             if cancelled || stalled { break }
         }
@@ -125,8 +166,7 @@ public final class ScanJob: @unchecked Sendable {
         if cancelled { throw ScanError.cancelled }
         if stalled { throw ScanError.stalled }
         guard p.terminationReason == .exit, p.terminationStatus == 0 else {
-            let error = sane.error(p, said())
-            throw error == .notFound && USB.scanners().contains(where: { $0.driver == sane.driver }) ? .notReady : error
+            throw error(p, said())
         }
         return said()
     }
@@ -205,6 +245,8 @@ struct OneAtATime {
     /// The number may belong to another program by now.
     private static func isScan(_ process: pid_t) -> Bool {
         var path = [CChar](repeating: 0, count: 4096)
-        return proc_pidpath(process, &path, UInt32(path.count)) > 0 && String(decoding: path.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)), as: UTF8.self).hasSuffix("/scanimage")
+        guard proc_pidpath(process, &path, UInt32(path.count)) > 0 else { return false }
+        let name = String(decoding: path.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)), as: UTF8.self)
+        return name.hasSuffix("/scanimage") || name.hasSuffix("/plenka")
     }
 }

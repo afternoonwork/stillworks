@@ -10,6 +10,7 @@ Needs macOS 14 or newer and Apple's command line tools. Xcode is not needed.
 
 ```
 Scripts/build_sane.sh      # once: builds the scanner drivers for Intel and Apple silicon
+Scripts/build_plenka.sh    # once: builds the film driver for the Epson V600
 swift test -c release -Xswiftc -enable-testing      # no scanner needed, uses SANE's pretend scanner
 Scripts/build_app.sh       # dist/Stillworks.app for both processors
 ```
@@ -24,6 +25,8 @@ The list is `Sources/ScanKit/Resources/scanners.json`, made from the data of SAN
 
 These Epsons are not in SANE: Perfection 2480, 2580, 3170, 3490, 3590, 4180, 4490, V100, V200, V300, V330, V350, V370, V500, V550, V600 and the film scanner F-3200. Stillworks uses them through Epson's own ICA scanner driver for macOS, which must be installed. Without dust removal, because that driver offers no infrared picture. Not tried with a real scanner yet.
 
+The V600 scans film through the open program [plenka](https://github.com/mathgl67/plenka) instead, with dust removal and on Apple silicon without Rosetta. Epson's driver must still be installed, because plenka needs a file from it that we may not give away. Prints on the V600 go through Epson's driver. plenka's author calls the V600 experimental; Stillworks has not been tried with one.
+
 Slide scanners from Pacific Image and Reflecta share USB numbers: PowerSlide 3650 and 5000 are the DigitDia 4000 and 6000. Stillworks scans one slide at a time and does not move the magazine. Not tried with a real scanner yet.
 
 Epson's ICA driver 5.8.23 is made for Intel processors. A Mac with Apple silicon needs Rosetta for it, and Apple ends Rosetta for such programs with macOS 28. Only the V550 has a newer driver from Epson for both processors: it comes with Epson Scan 2.
@@ -33,3 +36,5 @@ Epson's ICA driver 5.8.23 is made for Intel processors. A Mac with Apple silicon
 The code of Stillworks can be read here, but it has no open licence yet: all rights reserved. Please do not send code for now; reports are welcome.
 
 This does not cover SANE. The scanner drivers are SANE 1.4.0, under the GNU General Public License version 2 (some parts also allow later versions), run as a separate program. `Scripts/build_sane.sh` fetches their complete source and builds it. `Scripts/8800f-infrared.patch` and `Scripts/epson2-infrared.patch` are our only changes to them and are under the same licence.
+
+It does not cover plenka 0.5.0 either, which is under the GNU Lesser General Public License 2.1 or later and also runs as a separate program. `Scripts/build_plenka.sh` builds it from its source with one change of ours, `Scripts/plenka-cancel.patch`. The app carries the licences, the script and the change.

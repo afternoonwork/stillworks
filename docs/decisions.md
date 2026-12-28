@@ -29,6 +29,11 @@
   - V550: Epson Scan 2 brings an ICA driver for both processors. macOS should offer it to Stillworks in the same way.
   - V600, V330, V370: Epson Scan 2 runs on both processors, but its ICA part is empty. Only a TWAIN part is there.
   - 2480/2580, 3490/3590: SANE's driver `snapscan` can use them. It needs the scanner's program from Epson, a file that the ICA driver brings, so the user already has it and we give nothing away.
-  - V600 with infrared: the open project plenka (LGPL) drives it without Epson's driver and has done so on a real one. It needs the same kind of file, and the one in Epson's package is the one it accepts. It could be a separate program beside `scanimage`.
+  - V600 with infrared: the open project plenka (LGPL) drives it without Epson's driver and has done so on a real one. It needs the same kind of file, and the one in Epson's package is the one it accepts. Done, see below.
   - 3170, 4180, 4490, V100, V200, V300, V350, V500: no way known. They need a new driver, made from recordings of a real scanner. The F-3200 takes Epson's usual commands directly, so `epson2` may be able to drive it.
 - **2026-12-28, one USB number for several slide scanners.** SANE's driver `pieusb` tells them apart by a number inside the scanner and opens only those in its settings. So the list names every model that SANE calls at least basic and that is in these settings, with the weakest level of them. PowerSlide 4000, DigitDia 5000 and CrystalScan 7250 are missing in the settings. The Reflecta RPS 10M is in the settings, but not in SANE's list of models, so it stays out until there is proof that it works.
+- **2026-12-28, plenka for the film side of the Epson V600.** It is the only free program that drives this scanner with infrared, and it needs no Rosetta. It stays a separate program, built from one fixed version (0.5.0) and checked. Its firmware is read from Epson's installed driver at each start and never stored for longer or given away.
+  - Our one change to it: Ctrl+C ends a scan properly. Without it the V600 has to be switched off and on.
+  - It scans colour and infrared in one go, so `Abilities.together` says that both pictures come from one scan. The infrared picture lies exactly over the colours then.
+  - Negatives are lit neutrally, as slides are, although plenka can light for the orange mask. All scanners deliver the same kind of picture that way.
+  - Epson's driver does the glass, which plenka cannot, and does everything if plenka or the file is missing or macOS holds the scanner.

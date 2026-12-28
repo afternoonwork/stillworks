@@ -29,9 +29,10 @@ let hasSane = FileManager.default.isExecutableFile(atPath: Files.sane.appendingP
         #expect(find(0x04a9, 0x1908)?.level == .expected)  // 9000F
         #expect(find(0x0686, 0x400e)?.driver == "avision")  // the last model of its maker in SANE's file
         #expect(find(0x04b8, 0x012c)?.driver == "epson2")  // V700, also in the older epson driver
-        for v in [0x0116, 0x0118, 0x0119, 0x0121, 0x0122, 0x012d, 0x012e, 0x012f, 0x0130, 0x0131, 0x013a, 0x013b, 0x0142, 0x014a, 0x080a] as [UInt16] {  // Epsons that are not in SANE
+        for v in [0x0116, 0x0118, 0x0119, 0x0121, 0x0122, 0x012d, 0x012e, 0x012f, 0x0130, 0x0131, 0x013b, 0x0142, 0x014a, 0x080a] as [UInt16] {  // Epsons that are not in SANE
             #expect(find(0x04b8, v)?.driver == MakerScanner.driver && find(0x04b8, v)?.level == .limited && find(0x04b8, v)?.film == true)
         }
+        #expect(find(0x04b8, 0x013a)?.driver == Plenka.driver && find(0x04b8, 0x013a)?.level == .limited)  // V600
         #expect(find(0x04a9, 0x2228)?.reason == .damage)  // 4400F
         let slides = find(0x05e3, 0x0142)  // one number for several slide scanners
         #expect(slides?.driver == "pieusb" && slides?.level == .limited)
@@ -225,6 +226,65 @@ let hasSane = FileManager.default.isExecutableFile(atPath: Files.sane.appendingP
         #expect(film.resolutions == [400, 800, 1600, 3200, 6400] && film.bits == 16 && !film.straight)
         #expect(MakerScanner.source(.film, offered: [300, 600], finest: 6400, deep: true, width: 68, height: 241) == nil)
         #expect(MakerScanner.source(.film, offered: [], finest: 0, deep: true, width: 68, height: 241) == nil)
+    }
+
+    /// A small script in place of plenka: it notes its arguments, copies two pictures and says what plenka says.
+    private func pretendPlenka(_ folder: URL, _ script: String) throws -> FilmScanner {
+        let program = folder.appendingPathComponent("plenka"), firmware = folder.appendingPathComponent("epson.bin")
+        try ("#!/bin/bash\necho \"$@\" >> '\(folder.path)/said'\nif [ \"$1\" = dev ]; then exit 0; fi\n" + script).write(to: program, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: program.path)
+        try (Data(repeating: 1, count: 256) + Data(repeating: 7, count: 65536) + Data([1])).write(to: firmware)
+        let known = KnownScanner(vendor: 0x04b8, product: 0x013a, names: ["V600"], driver: Plenka.driver, level: .limited, reason: .none, film: true)
+        let plenka = try #require(try Plenka(known, program: program, firmware: firmware))
+        #expect(try Data(contentsOf: plenka.home.appendingPathComponent("firmware.bin")) == Data(repeating: 7, count: 65536))
+        try plenka.start()
+        return FilmScanner(known: known, sane: nil, maker: nil, plenka: plenka, abilities: plenka.abilities)
+    }
+
+    @Test func plenkaBringsColourAndInfraredTogether() throws {
+        let f = try folder(), picture = f.appendingPathComponent("sample.tif")
+        defer { try? FileManager.default.removeItem(at: f) }
+        let sane = try FilmScanner.pretend()
+        defer { sane.cleanUp() }
+        _ = try sane.job().run(ScanRequest(source: try #require(sane.abilities.sources.first), dpi: 75), to: picture)
+        let s = try pretendPlenka(f, """
+            for last; do :; done
+            printf '\\r   50.0%%  1.0 / 2.0 MiB' >&2; cp '\(picture.path)' "$last"; cp '\(picture.path)' "${last%.tiff}-ir.tiff"
+            """)
+        defer { s.cleanUp() }
+        let film = try #require(s.abilities.source(.film)), file = f.appendingPathComponent("a.tif"), dark = f.appendingPathComponent("a-infrared.tif")
+        let r = try s.job().run(ScanRequest(source: film, dpi: 3200, area: Area(x: 10, y: 1, width: 24, height: 36), infrared: dark), to: file)
+        #expect(r.driver == "plenka" && r.light == .film && r.area.y == Plenka.first && r.area.x == 10)
+        for (name, light) in [("a", Source.Light.film), ("a-infrared", .infrared)] {
+            let decoder = JSONDecoder()
+            decoder.dateDecodingStrategy = .iso8601
+            #expect(try decoder.decode(ScanRecord.self, from: Data(contentsOf: f.appendingPathComponent(name + ".json"))).light == light)
+        }
+        let said = try String(contentsOf: f.appendingPathComponent("said"), encoding: .utf8)
+        #expect(said.contains("--resolution 3200 --area 10.000,4.600,24.000,32.400 --ice --ir-depth 16 --output"))
+        #expect(try FileManager.default.contentsOfDirectory(atPath: f.path).filter { $0.hasPrefix(".") || $0.hasSuffix(".part") }.isEmpty)
+        #expect(throws: ScanError.exists("a-infrared.tif")) { try s.job().run(ScanRequest(source: film, dpi: 400, infrared: dark), to: f.appendingPathComponent("b.tif")) }
+        #expect(throws: ScanError.self) { try s.job().run(ScanRequest(source: film, dpi: 1600), to: f.appendingPathComponent("c.tif")) }  // the whole area only as a preview
+    }
+
+    @Test func plenkaIsAskedToStop() throws {
+        let f = try folder()
+        defer { try? FileManager.default.removeItem(at: f) }
+        let s = try pretendPlenka(f, "trap 'touch \"\(f.path)/stopped\"; echo cancelled >&2; exit 1' INT\nwhile :; do sleep 0.05; done")
+        defer { s.cleanUp() }
+        let job = s.job()
+        DispatchQueue.global().asyncAfter(deadline: .now() + 1) { job.cancel() }
+        #expect(throws: ScanError.cancelled) { try job.run(ScanRequest(source: s.abilities.sources[0], dpi: 400), to: f.appendingPathComponent("a.tif")) }
+        #expect(FileManager.default.fileExists(atPath: f.appendingPathComponent("stopped").path))
+    }
+
+    @Test func plenkasWords() {
+        #expect(Plenka.fraction("  50.0%  1.0 / 2.0 MiB", passes: 1) == 0.5)
+        #expect(Plenka.fraction("\r  90.0%  1 / 2\r 100.0%  2 / 2 MiB\n  pass 1 done\r  50.0%  1 / 2", passes: 2) == 0.75)
+        #expect(Plenka.fraction("Using V600", passes: 2) == nil)
+        #expect(Plenka.error("Error: no matching scanner found (try `plenka list`)") == .notFound)
+        #expect(Plenka.error("Error: cannot open the scanner (another program is using it: quit ...)") == .busy)
+        #expect(Plenka.error("Error: the V600's carriages are not at rest (a scan was interrupted): switch the scanner off and on") == .connection)
     }
 
     /// Asks macOS, and finds nothing: such a number does not exist.

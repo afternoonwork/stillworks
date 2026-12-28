@@ -89,8 +89,10 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
     /// The infrared scan that goes with the settings, or nil if there can be none.
     private var infrared: (source: Source, dpi: Int)? { roll.flatMap { $0.kind == .blackWhite || $0.kind == .print || isWide ? nil : infrared(for: $0.dpi) } }
     private func infrared(for dpi: Int) -> (source: Source, dpi: Int)? {
-        guard let source = device?.abilities.source(.infrared), let film = mainSource, let fine = source.fitting(film.resolution(atLeast: dpi)) else { return nil }
-        return (source, fine)
+        guard let abilities = device?.abilities, let source = abilities.source(.infrared), let film = mainSource else { return nil }
+        let colour = film.resolution(atLeast: dpi)
+        if abilities.together { return colour >= 600 && source.resolutions.contains(colour) ? (source, colour) : nil }
+        return source.fitting(colour).map { (source, $0) }
     }
 
     /// Connects whenever a scanner is plugged in, as long as this runs.
@@ -319,7 +321,7 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
     }
 
     /// develop: makes the picture to show while the scan arrives.
-    private func scan(_ source: Source, _ dpi: Int, _ area: Area?, to file: URL, develop: (@Sendable (RawScan) throws -> CGImage)? = nil) async throws -> ScanRecord {
+    private func scan(_ source: Source, _ dpi: Int, _ area: Area?, to file: URL, infrared: URL? = nil, develop: (@Sendable (RawScan) throws -> CGImage)? = nil) async throws -> ScanRecord {
         guard let device else { throw ScanError.notFound }
         let job = device.task()
         task = job
@@ -331,7 +333,7 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
         }
         defer { watch?.cancel() }
         let record = try await offMain {
-            try job.run(ScanRequest(source: source, dpi: dpi, area: area), to: file) { part in
+            try job.run(ScanRequest(source: source, dpi: dpi, area: area, infrared: infrared), to: file) { part in
                 Task { @MainActor [weak self] in self?.activity?.progress = part }
             }
         }
@@ -412,7 +414,7 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
         await busy(.picture) {
             guard let folder, let roll, let previewScan, let colours = colours() else { throw FilmError.noClearFilm }
             guard let source = mainSource else { throw noLight }
-            let infrared = roll.dust ? infrared : nil, wanted = toScan, start = Date.now
+            let infrared = roll.dust ? infrared : nil, together = device?.abilities.together == true, wanted = toScan, start = Date.now
             for (n, picture) in wanted.enumerated() {
                 if stopped { throw ScanError.cancelled }
                 let ends = n == 0 ? nil : start + Date.now.timeIntervalSince(start) / Double(n) * Double(wanted.count)
@@ -423,7 +425,7 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
                 (look.turns, look.mirrored) = (0, false)  // as the film lies
                 let develop: @Sendable (RawScan) throws -> CGImage = { [look] in try shades.developed($0, points, look: look, as: UInt8.self).image() }
                 live = Live(image: try develop(seen), length: area.height / area.width)
-                let record = try await scan(source, dpi, area, to: folder.file(name + ".tif"), develop: develop)
+                let record = try await scan(source, dpi, area, to: folder.file(name + ".tif"), infrared: infrared != nil && together ? folder.file(name + "-infrared.tif") : nil, develop: develop)
                 let frame = Frame(x: record.area.x, y: record.area.y, width: record.area.width, height: record.area.height)
                 activity?.progress = nil
                 try await keep(offMain {
@@ -434,8 +436,10 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
 
                 guard let infrared else { continue }
                 if stopped { throw ScanError.cancelled }
-                activity = Activity(step: .infrared, number: n + 1, count: wanted.count, ends: ends)
-                _ = try await scan(infrared.source, infrared.dpi, area, to: folder.file(name + "-infrared.tif"))
+                if !together {
+                    activity = Activity(step: .infrared, number: n + 1, count: wanted.count, ends: ends)
+                    _ = try await scan(infrared.source, infrared.dpi, area, to: folder.file(name + "-infrared.tif"))
+                }
                 activity = Activity(step: .dust, number: n + 1, count: wanted.count, ends: ends)
                 guard var done = self.roll?[picture.id]?.scan else { continue }
                 done.infrared = name + "-infrared.tif"

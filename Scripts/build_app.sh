@@ -1,10 +1,11 @@
 #!/bin/zsh
-# Builds dist/Stillworks.app for Intel and Apple silicon. Needs vendor/sane, see build_sane.sh.
+# Builds dist/Stillworks.app for Intel and Apple silicon. Needs vendor/sane and vendor/plenka, see build_sane.sh and build_plenka.sh.
 set -euo pipefail
 cd "${0:A:h}/.."
 version=${1:-0.1}
 app=dist/Stillworks.app
 [[ -x vendor/sane/scanimage && -d vendor/sane/licences ]] || { echo "Run Scripts/build_sane.sh first."; exit 1 }
+[[ -x vendor/plenka/plenka && -d vendor/plenka/licences ]] || { echo "Run Scripts/build_plenka.sh first."; exit 1 }
 
 # The compiler writes the path of the project into the program. A neutral folder keeps the name of whoever builds it out.
 neutral=/private/tmp/stillworks-build
@@ -18,7 +19,9 @@ lipo -create $neutral/.build/{x86_64,arm64}/release/Stillworks -output $app/Cont
 strip -Sx $app/Contents/MacOS/Stillworks
 cp Sources/ScanKit/Resources/scanners.json $app/Contents/Resources/
 cp -R vendor/sane $app/Contents/Resources/sane
-cp Scripts/build_sane.sh Scripts/*.patch $app/Contents/Resources/sane/licences/  # how the drivers were built, from which source, and our changes
+cp -R vendor/plenka $app/Contents/Resources/plenka
+cp Scripts/build_plenka.sh Scripts/plenka-cancel.patch $app/Contents/Resources/plenka/licences/
+cp Scripts/build_sane.sh Scripts/*-infrared.patch $app/Contents/Resources/sane/licences/  # how the drivers were built, from which source, and our changes
 [[ -f dist/Stillworks.icns ]] || { swift Scripts/make_icon.swift dist/Stillworks.iconset && iconutil -c icns dist/Stillworks.iconset -o dist/Stillworks.icns }
 cp dist/Stillworks.icns $app/Contents/Resources/
 for language in Localization/*.lproj(N); do cp -R $language $app/Contents/Resources/; done
@@ -39,13 +42,14 @@ cat > $app/Contents/Info.plist <<PLIST
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>LSApplicationCategoryType</key><string>public.app-category.photography</string>
 <key>NSHighResolutionCapable</key><true/>
-<key>NSHumanReadableCopyright</key><string>Scanner drivers: SANE, GNU General Public License.</string>
+<key>NSHumanReadableCopyright</key><string>Scanner drivers: SANE, GNU General Public License. plenka, GNU Lesser General Public License.</string>
 </dict></plist>
 PLIST
 
 # "-" signs for this Mac only. A Developer ID comes with the first test version.
 identity=${SIGN_IDENTITY:--}
 codesign --force --options runtime --sign $identity $app/Contents/Resources/sane/scanimage
+codesign --force --options runtime --sign $identity $app/Contents/Resources/plenka/plenka
 codesign --force --options runtime --sign $identity $app
 codesign --verify --strict $app
 if grep -rqa "$HOME" $app; then echo "The app contains the path of your home folder."; exit 1; fi
