@@ -8,6 +8,8 @@ enum Files {
         return Bundle.module.url(forResource: name, withExtension: type)!
     }
 
+    static var plenka: URL { sane.deletingLastPathComponent().appendingPathComponent("plenka/plenka") }
+
     /// The folder with `scanimage` and the drivers' settings.
     static var sane: URL {
         if let path = ProcessInfo.processInfo.environment["STILLWORKS_SANE"] { return URL(fileURLWithPath: path) }

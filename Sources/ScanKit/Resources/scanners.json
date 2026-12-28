@@ -624,7 +624,7 @@
 {"vendor": 1208, "product": 310, "names": ["Epson ES-D400", "Epson GT-S80"], "driver": "", "level": "unsupported", "reason": "unsupported", "film": false},
 {"vendor": 1208, "product": 311, "names": ["Epson ES-D200", "Epson GT-S50"], "driver": "", "level": "unsupported", "reason": "unsupported", "film": false},
 {"vendor": 1208, "product": 312, "names": ["Epson ES-H7200", "Epson GT-20000"], "driver": "epson2", "level": "expected", "reason": "", "film": false},
-{"vendor": 1208, "product": 314, "names": ["Epson GT-X820", "Epson Perfection V600 Photo"], "driver": "imagecapture", "level": "limited", "reason": "", "film": true},
+{"vendor": 1208, "product": 314, "names": ["Epson GT-X820", "Epson Perfection V600 Photo"], "driver": "plenka", "level": "limited", "reason": "", "film": true},
 {"vendor": 1208, "product": 315, "names": ["Epson Perfection V550 Photo"], "driver": "imagecapture", "level": "limited", "reason": "", "film": true},
 {"vendor": 1208, "product": 316, "names": ["Epson Perfection V19"], "driver": "", "level": "unsupported", "reason": "unsupported", "film": false},
 {"vendor": 1208, "product": 317, "names": ["Epson GT-S650", "Epson Perfection V39"], "driver": "", "level": "unsupported", "reason": "unsupported", "film": false},

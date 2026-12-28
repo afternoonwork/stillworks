@@ -24,6 +24,7 @@
 
 ## Known limits
 - Epson's ICA driver needs Rosetta on Apple silicon, which ends with macOS 28. The ways out are in `docs/decisions.md`.
+- V600: film needs plenka and Epson's installed driver. A frame that begins in the first 4.6 mm of the film area is cut there, because plenka goes only where Epson's own programs were seen to go. With dust removal it always scans at 3200 dpi or finer, so low resolutions take as long. Cancelling waits until the scanner has measured itself.
 - The Epsons that need Epson's own driver have no dust removal in Stillworks. Slides may be too light, because their driver's brightness curve is unknown. If that driver sets the exposure anew for each scan, the colours of a roll may differ from picture to picture.
 - Two 4x5 slides one behind the other in a holder count as one picture. Draw their frames by hand.
 - Scans above 4 GB are refused. Large ones below that need much memory: about twice the size of the file.
@@ -37,6 +38,7 @@
 
 ## Not tested
 - The Epsons that need Epson's own driver (17 models, see `README.md`): whether macOS and Epson's driver do what their descriptions say. Infrared and 8x10 on a real V700, V750, V800 or V850. Real sheet film.
+- The V600 through plenka: only plenka's simulated scanner and a stand-in program were used. Slides, 1600 and 6400 dpi were not tried on a real one by plenka's author either. Whether macOS lets go of the scanner after Epson's driver scanned a print.
 - Film scanners: only a drawn picture was used.
 - Any other scanner, so also none without a film light. A real scanner on Apple silicon. The words of the drivers other than pixma.
 - Unplugging during a scan.

@@ -27,7 +27,8 @@ public struct Source: Sendable, Equatable, Codable {
 
 public struct Abilities: Sendable, Equatable, Codable {
     public let sources: [Source]
-    public init(sources: [Source]) { self.sources = sources }
+    public let together: Bool  // infrared comes with the film's colours in one scan, and only so
+    public init(sources: [Source], together: Bool = false) { (self.sources, self.together) = (sources, together) }
     public func source(_ light: Source.Light) -> Source? { sources.first { $0.light == light } }
 }
 

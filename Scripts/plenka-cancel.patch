@@ -1,0 +1,42 @@
+Our change to plenka 0.5.0 (LGPL-2.1-or-later, as plenka itself): Ctrl+C ends a scan
+between two blocks and sends the carriages home, instead of leaving the V600 stuck.
+plenka's own window does the same; its command had no way to ask for it.
+--- a/plenka-roll/src/progress.rs
++++ b/plenka-roll/src/progress.rs
+@@ -115,7 +115,26 @@
+ /// A transfer's line is on the terminal, unfinished.
+ static TRANSFER_SHOWN: AtomicBool = AtomicBool::new(false);
+ 
++/// SIGINT or SIGTERM arrived.
++static STOPPED: AtomicBool = AtomicBool::new(false);
++
++extern "C" fn stopped(_: i32) {
++    STOPPED.store(true, Ordering::Relaxed);
++}
++
++/// From here on SIGINT and SIGTERM cancel the work instead of ending the program.
++pub fn stop_on_signals() {
++    unsafe extern "C" {
++        fn signal(number: i32, handler: extern "C" fn(i32)) -> usize;
++    }
++    unsafe { (signal(2, stopped), signal(15, stopped)) };
++}
++
+ impl Report for Stderr {
++    fn cancelled(&self) -> bool {
++        STOPPED.load(Ordering::Relaxed)
++    }
++
+     fn event(&self, e: Event<'_>) {
+         if let Event::Transfer { .. } = e {
+             TRANSFER_SHOWN.store(true, Ordering::Relaxed);
+--- a/plenka-cli/src/main.rs
++++ b/plenka-cli/src/main.rs
+@@ -263,6 +263,7 @@
+     let cli = <Cli as clap::FromArgMatches>::from_arg_matches(&matches).unwrap_or_else(|e| e.exit());
+     // Everything the work reports is printed on stderr.
+     let r = &plenka_roll::progress::Stderr;
++    plenka_roll::progress::stop_on_signals();
+     // Timing statistics, when asked: PLENKA_PERF=1 for the usual folder.
+     if let Some(dir) = std::env::var_os("PLENKA_PERF").filter(|v| !v.is_empty()) {
+         let dir = if dir == "1" { plenka_roll::perf::default_dir()? } else { PathBuf::from(dir) };

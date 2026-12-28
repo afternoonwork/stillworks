@@ -3,7 +3,7 @@ import Foundation
 /// A scanner that is plugged in and may be used.
 public struct FilmScanner: Sendable {
     public let known: KnownScanner
-    let sane: Sane?, maker: MakerScanner?  // one of the two drives it
+    let sane: Sane?, maker: MakerScanner?, plenka: Plenka?  // one of them drives it
     public let abilities: Abilities
     public var name: String { known.names[0] }
 
@@ -16,12 +16,21 @@ public struct FilmScanner: Sendable {
     public static func connect(_ known: KnownScanner) throws -> FilmScanner {
         guard known.level != .unsupported else { throw ScanError.unsupported(known.names[0], known.reason) }
         try OneAtATime().done()  // refuses while a scan runs, and ends one that a crash left behind
-        if known.driver == MakerScanner.driver {
+        if known.driver == Plenka.driver, let plenka = try Plenka(known) {
+            do {
+                try plenka.start()
+                return FilmScanner(known: known, sane: nil, maker: nil, plenka: plenka, abilities: plenka.abilities)
+            } catch {
+                plenka.cleanUp()
+                if error as? ScanError != .busy { throw error }  // macOS may hold the scanner for Epson's driver, which then has to do
+            }
+        }
+        if [MakerScanner.driver, Plenka.driver].contains(known.driver) {
             let maker = try MakerScanner(known)
-            do { return FilmScanner(known: known, sane: nil, maker: maker, abilities: try maker.abilities()) } catch { maker.close(); throw error }
+            do { return FilmScanner(known: known, sane: nil, maker: maker, plenka: nil, abilities: try maker.abilities()) } catch { maker.close(); throw error }
         }
         let sane = try Sane(driver: known.driver, usb: USBNumber(vendor: known.vendor, product: known.product))
-        do { return FilmScanner(known: known, sane: sane, maker: nil, abilities: try sane.abilities()) } catch {
+        do { return FilmScanner(known: known, sane: sane, maker: nil, plenka: nil, abilities: try sane.abilities()) } catch {
             sane.cleanUp()
             throw error as? ScanError == .notFound ? ScanError.notReady : error  // macOS sees it, the driver does not yet
         }
@@ -31,10 +40,10 @@ public struct FilmScanner: Sendable {
     public static func pretend(folder: URL? = nil) throws -> FilmScanner {
         let known = KnownScanner(vendor: 0, product: 0, names: ["Pretend scanner"], driver: "test", level: .limited, reason: .none, film: false)
         let sane = try Sane(driver: "test", folder: folder)
-        return FilmScanner(known: known, sane: sane, maker: nil, abilities: try sane.abilities())
+        return FilmScanner(known: known, sane: sane, maker: nil, plenka: nil, abilities: try sane.abilities())
     }
 
-    public func job() -> ScanJob { ScanJob(sane: sane, maker: maker, scanner: name) }
+    public func job() -> ScanJob { ScanJob(sane: sane, maker: maker, plenka: plenka, scanner: name) }
 
-    public func cleanUp() { sane?.cleanUp(); maker?.close() }
+    public func cleanUp() { sane?.cleanUp(); maker?.close(); plenka?.cleanUp() }
 }
