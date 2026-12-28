@@ -24,6 +24,8 @@ The list is `Sources/ScanKit/Resources/scanners.json`, made from the data of SAN
 
 These Epsons are not in SANE: Perfection 2480, 2580, 3170, 3490, 3590, 4180, 4490, V100, V200, V300, V330, V350, V370, V500, V550, V600 and the film scanner F-3200. Stillworks uses them through Epson's own ICA scanner driver for macOS, which must be installed. Without dust removal, because that driver offers no infrared picture. Not tried with a real scanner yet.
 
+Slide scanners from Pacific Image and Reflecta share USB numbers: PowerSlide 3650 and 5000 are the DigitDia 4000 and 6000. Stillworks scans one slide at a time and does not move the magazine. Not tried with a real scanner yet.
+
 Epson's ICA driver 5.8.23 is made for Intel processors. A Mac with Apple silicon needs Rosetta for it, and Apple ends Rosetta for such programs with macOS 28. Only the V550 has a newer driver from Epson for both processors: it comes with Epson Scan 2.
 
 ## Rights

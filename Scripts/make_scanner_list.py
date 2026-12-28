@@ -10,6 +10,7 @@ from pathlib import Path
 DRIVERS = ["pixma", "genesys", "epson2", "epson", "plustek", "avision", "coolscan3", "coolscan2", "pieusb", "hp5590", "gt68xx", "xerox_mfp", "hp3900", "niash", "hp", "mustek_usb", "umax1220u", "rts8891", "sm3840", "sm3600", "epsonds"]  # best one first
 # Epson flatbeds with a film light and the film scanner F-3200: SANE cannot drive them, Epson's own driver for macOS lists them with a film light. Never tried, so 'limited'
 MAKER = {(0x04B8, p) for p in (0x0116, 0x0118, 0x0119, 0x0121, 0x0122, 0x012D, 0x012E, 0x012F, 0x0130, 0x0131, 0x013A, 0x013B, 0x0142, 0x014A, 0x080A)}
+NOT_OPENED = {"PowerSlide 4000", "CrystalScan 7250"}  # pieusb opens only models whose own number is in its settings, and these are missing there
 LEVEL = {"complete": "expected", "good": "expected", "basic": "limited", "minimal": "limited"}
 GLASS = re.compile(r"DS-16\d\d|EW-052|ET-|L3150|XP-2")  # the scanners of epsonds with a glass; all its others only feed sheets, which Stillworks cannot use
 ORDER = ["tested", "confirmed", "expected", "limited", "unsupported"]
@@ -41,7 +42,7 @@ def read(folder):
             elif entry and key in ("status", "interface"):
                 entry[key] = value
             elif entry and key == "usbid":
-                entry["usb"] = texts
+                entry["usb"] = re.findall(r"0x[0-9a-fA-F]{4}", rest)  # one entry has no quotes
             elif entry and key == "comment":
                 entry["note"] = re.sub(r"<br>", " ", " ".join(texts))
         if entry:
@@ -76,6 +77,9 @@ def main(source):
         best = min(entries, key=rank)
         level = ORDER[rank(best)[0]]
         same = [e for e in entries if rank(e)[0] == rank(best)[0]]
+        if best["driver"] == "pieusb" and level != "unsupported":  # one USB number for scanners that differ: name them all, with the weakest level
+            same = sorted((e for e in entries if e["driver"] == "pieusb" and e["status"] in LEVEL and clean(e) not in NOT_OPENED), key=rank)  # the app shows the first name
+            level = ORDER[max(rank(e)[0] for e in same)]
         names = list(dict.fromkeys(f"{e['maker']} {clean(e)}" for e in same))
         text = " ".join(e["note"] for e in same)
         reason = ""
