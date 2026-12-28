@@ -53,15 +53,15 @@ struct Plenka: Sendable {
         return Abilities(sources: [source(.film, 68.3, 242, straight: true), source(.infrared, 68.3, 242, straight: true), source(.glass, 215.9, 297, straight: false)], together: true)
     }
 
-    /// plenka moves the carriages only as far as Epson's own programs were seen to. The rest of a frame at either end is left out.
+    /// plenka moves the carriages only as far as Epson's own programs were seen to. They cannot start in the first millimetres, so that part of a frame is left out.
     static func reachable(_ request: ScanRequest) -> ScanRequest {
         guard var a = request.area else { return request }
-        let end = min(a.y + a.height, Self.last)
+        let end = a.y + a.height
         a.y = max(a.y, Self.first)
         a.height = end - a.y
         return ScanRequest(source: request.source, dpi: request.dpi, area: a, infrared: request.infrared)
     }
-    static let first = 4.6, last = 240.0  // mm
+    static let first = 4.6  // mm; plenka itself says 4.51
 
     static func arguments(_ request: ScanRequest, to file: URL) throws -> [String] {
         _ = try request.arguments()  // the usual checks

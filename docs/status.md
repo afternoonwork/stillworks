@@ -24,7 +24,7 @@
 
 ## Known limits
 - Epson's ICA driver needs Rosetta on Apple silicon, which ends with macOS 28. The ways out are in `docs/decisions.md`.
-- V600: film needs plenka and Epson's installed driver. Frames in the first 5 mm and at the very end of the film area are cut short, because plenka goes only where Epson's own programs were seen to go. With dust removal it always scans at 3200 dpi or finer, so low resolutions take as long. Cancelling waits until the scanner has measured itself.
+- V600: film needs plenka and Epson's installed driver. A frame that begins in the first 4.6 mm of the film area is cut there, because plenka goes only where Epson's own programs were seen to go. With dust removal it always scans at 3200 dpi or finer, so low resolutions take as long. Cancelling waits until the scanner has measured itself.
 - The Epsons that need Epson's own driver have no dust removal in Stillworks. Slides may be too light, because their driver's brightness curve is unknown. If that driver sets the exposure anew for each scan, the colours of a roll may differ from picture to picture.
 - Two 4x5 slides one behind the other in a holder count as one picture. Draw their frames by hand.
 - Scans above 4 GB are refused. Large ones below that need much memory: about twice the size of the file.

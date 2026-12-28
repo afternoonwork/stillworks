@@ -78,6 +78,7 @@ public final class ScanJob: @unchecked Sendable {
         let part = file.appendingPathExtension("part"), dark = request.infrared?.appendingPathExtension("part")
         for f in [file, request.infrared].compactMap(\.self).flatMap({ [$0, side($0)] }) where manager.fileExists(atPath: f.path) { throw ScanError.exists(f.lastPathComponent) }
         if request.infrared != nil, plenka == nil || request.source.light != .film { throw ScanError.notAvailable("infrared together with this picture") }
+        if plenka != nil, request.source.light == .infrared { throw ScanError.notAvailable("infrared without the colours") }
         var arguments = try request.arguments(), driver = sane?.driver ?? MakerScanner.driver
         try manager.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         let one = try OneAtATime()
