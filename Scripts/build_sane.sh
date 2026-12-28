@@ -1,5 +1,6 @@
 #!/bin/bash
-# Builds scanimage (SANE 1.4.0) with the scanner drivers into vendor/sane, one program for Intel and Apple silicon.
+# Builds scanimage (SANE after 1.4.0, one fixed state of its main version) with the scanner drivers into vendor/sane, one program for Intel and Apple silicon.
+# Needs: brew install autoconf automake libtool autoconf-archive. Nothing of them ends up in the program.
 # Usage: build_sane.sh [x86_64|arm64]   without an argument both are built and joined.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -14,7 +15,7 @@ ARCH="$1"
 DRIVERS="pixma genesys epson2 epson plustek avision coolscan2 coolscan3 pieusb hp5590 gt68xx xerox_mfp hp3900 niash hp mustek_usb umax1220u rts8891 sm3840 sm3600 epsonds test"
 WORK="$(mktemp -d)"  # libtool breaks on spaces in the project's path
 trap 'echo "build folder: $WORK"' ERR
-P="$WORK/prefix"; JOBS="$(sysctl -n hw.ncpu)"
+P="$WORK/prefix"; JOBS="${JOBS:-$(sysctl -n hw.ncpu)}"
 export MACOSX_DEPLOYMENT_TARGET=14.0 CC="clang -arch $ARCH" CXX="clang++ -arch $ARCH"
 HOST="--host=${ARCH/arm64/aarch64}-apple-darwin"
 
@@ -28,14 +29,18 @@ fetch libusb https://github.com/libusb/libusb/releases/download/v1.0.30/libusb-1
   fea36f34f9156400209595e300840767ab1a385ede1dc7ee893015aea9c6dbaf
 fetch jpeg https://www.ijg.org/files/jpegsrc.v10.tar.gz \
   8b9eaa13242690ebd03e1728ab1edf97a81a78ed6e83624d493655f31ac95ab5
-fetch sane https://gitlab.com/-/project/429008/uploads/843c156420e211859e974f78f64c3ea3/sane-backends-1.4.0.tar.gz \
-  f99205c903dfe2fb8990f0c531232c9a00ec9c2c66ac7cb0ce50b4af9f407a72
+SANE=fb4f36933bca905390675d7d6e0e92ce12e6c28b  # 2026-12-27; git checks the content against this number
+git init -q "$WORK/sane"
+git -C "$WORK/sane" fetch -q --depth 1 https://gitlab.com/sane-project/backends.git $SANE
+git -C "$WORK/sane" -c advice.detachedHead=false checkout -q $SANE
 
 for lib in libusb jpeg; do
   (cd "$WORK/$lib" && ./configure $HOST --prefix="$P" --disable-shared --enable-static --disable-dependency-tracking && make -j"$JOBS" && make install)
 done
 
 cd "$WORK/sane"
+echo "1.4.0-${SANE:0:8}" > .tarball-version  # the version it reports
+./autogen.sh
 patch -p1 < "$ROOT/Scripts/8800f-infrared.patch"
 patch -p1 < "$ROOT/Scripts/epson2-infrared.patch"
 # PKG_CONFIG_LIBDIR hides Homebrew's libraries, so only the static ones above are linked

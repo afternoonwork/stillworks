@@ -19,6 +19,7 @@ jobs:
           key: sane-arm64-${{ hashFiles('Scripts/build_sane.sh', 'Scripts/*.patch') }}
       - if: steps.sane.outputs.cache-hit != 'true'
         run: |
+          brew install autoconf automake libtool autoconf-archive
           Scripts/build_sane.sh arm64 > sane.log 2>&1 || { tail -60 sane.log; exit 1; }
           cp vendor/sane-arm64/scanimage vendor/sane/scanimage
       - run: vendor/sane/scanimage --version
