@@ -8,7 +8,8 @@ import sys
 from pathlib import Path
 
 DRIVERS = ["pixma", "genesys", "epson2", "epson", "plustek", "avision", "coolscan3", "coolscan2", "pieusb", "hp5590", "gt68xx", "xerox_mfp", "hp3900", "niash", "hp", "mustek_usb", "umax1220u", "rts8891", "sm3840", "sm3600", "epsonds"]  # best one first
-MAKER = {(0x04B8, 0x0130), (0x04B8, 0x013A), (0x04B8, 0x013B)}  # Epson V500, V600 and V550: not in SANE, used through Epson's own driver for macOS, which lists them with a film light. Never tried, so 'limited'
+# Epson flatbeds with a film light and the film scanner F-3200: SANE cannot drive them, Epson's own driver for macOS lists them with a film light. Never tried, so 'limited'
+MAKER = {(0x04B8, p) for p in (0x0116, 0x0118, 0x0119, 0x0121, 0x0122, 0x012D, 0x012E, 0x012F, 0x0130, 0x0131, 0x013A, 0x013B, 0x0142, 0x014A, 0x080A)}
 LEVEL = {"complete": "expected", "good": "expected", "basic": "limited", "minimal": "limited"}
 GLASS = re.compile(r"DS-16\d\d|EW-052|ET-|L3150|XP-2")  # the scanners of epsonds with a glass; all its others only feed sheets, which Stillworks cannot use
 ORDER = ["tested", "confirmed", "expected", "limited", "unsupported"]
@@ -89,7 +90,7 @@ def main(source):
         item = {"vendor": vendor, "product": product, "names": names, "driver": best["driver"] if level != "unsupported" else "", "level": level,
                 "reason": reason, "film": film}
         if (vendor, product) in MAKER:
-            item.update(driver="imagecapture", level="limited", reason="")
+            item.update(driver="imagecapture", level="limited", reason="", film=True)
         seen = confirmed.get(f"{vendor:04x}:{product:04x}")
         if seen:
             assert item["level"] != "unsupported", f"{names} is confirmed, but SANE does not support it"

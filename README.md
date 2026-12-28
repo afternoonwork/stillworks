@@ -22,7 +22,9 @@ English and German. The translations are in [`Localization`](Localization/README
 
 The list is `Sources/ScanKit/Resources/scanners.json`, made from the data of SANE 1.4.0 by `Scripts/make_scanner_list.py`. "tested" and "confirmed" come only from `Scripts/confirmed.json`, never from a guess. Tested so far: Canon CanoScan 8800F.
 
-The Epson Perfection V500, V550 and V600 are not in SANE. Stillworks uses them through Epson's own ICA scanner driver for macOS, which must be installed. Film in 16 bits, without dust removal, because that driver offers no infrared picture. Not tried with a real scanner yet.
+These Epsons are not in SANE: Perfection 2480, 2580, 3170, 3490, 3590, 4180, 4490, V100, V200, V300, V330, V350, V370, V500, V550, V600 and the film scanner F-3200. Stillworks uses them through Epson's own ICA scanner driver for macOS, which must be installed. Without dust removal, because that driver offers no infrared picture. Not tried with a real scanner yet.
+
+Epson's ICA driver 5.8.23 is made for Intel processors. A Mac with Apple silicon needs Rosetta for it, and Apple ends Rosetta for such programs with macOS 28. Only the V550 has a newer driver from Epson for both processors: it comes with Epson Scan 2.
 
 ## Rights
 
