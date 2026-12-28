@@ -16,7 +16,7 @@ jobs:
         id: sane
         with:
           path: vendor/sane
-          key: sane-arm64-${{ hashFiles('Scripts/build_sane.sh', 'Scripts/8800f-infrared.patch') }}
+          key: sane-arm64-${{ hashFiles('Scripts/build_sane.sh', 'Scripts/*.patch') }}
       - if: steps.sane.outputs.cache-hit != 'true'
         run: |
           Scripts/build_sane.sh arm64 > sane.log 2>&1 || { tail -60 sane.log; exit 1; }
