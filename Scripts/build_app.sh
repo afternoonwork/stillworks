@@ -18,7 +18,7 @@ lipo -create $neutral/.build/{x86_64,arm64}/release/Stillworks -output $app/Cont
 strip -Sx $app/Contents/MacOS/Stillworks
 cp Sources/ScanKit/Resources/scanners.json $app/Contents/Resources/
 cp -R vendor/sane $app/Contents/Resources/sane
-cp Scripts/build_sane.sh Scripts/8800f-infrared.patch $app/Contents/Resources/sane/licences/  # how the drivers were built, from which source, and our change
+cp Scripts/build_sane.sh Scripts/*.patch $app/Contents/Resources/sane/licences/  # how the drivers were built, from which source, and our changes
 [[ -f dist/Stillworks.icns ]] || { swift Scripts/make_icon.swift dist/Stillworks.iconset && iconutil -c icns dist/Stillworks.iconset -o dist/Stillworks.icns }
 cp dist/Stillworks.icns $app/Contents/Resources/
 for language in Localization/*.lproj(N); do cp -R $language $app/Contents/Resources/; done

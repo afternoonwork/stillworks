@@ -1,0 +1,21 @@
+--- a/backend/epson2-ops.c
++++ b/backend/epson2-ops.c
+@@ -1373,5 +1373,4 @@
+ 		break;
+-#ifdef SANE_FRAME_IR
+ 	case MODE_INFRARED:
+-		s->params.format = SANE_FRAME_IR;
++		s->params.format = SANE_FRAME_GRAY;
+ 		s->params.bytes_per_line =
+@@ -1379,3 +1378,2 @@
+ 		break;
+-#endif
+ 	}
+--- a/backend/epson2.c
++++ b/backend/epson2.c
+@@ -96,5 +96,3 @@
+ 	SANE_VALUE_SCAN_MODE_COLOR,
+-#ifdef SANE_FRAME_IR
+ 	SANE_I18N("Infrared"),
+-#endif
+ 	NULL
