@@ -23,7 +23,7 @@ struct Menus: Commands {
             Divider()
         }
         CommandGroup(replacing: .help) {
-            Button("Licences") { if let folder = Bundle.main.resourceURL { NSWorkspace.shared.open(folder.appendingPathComponent("sane/licences")) } }
+            Button("Licences") { if let folder = Bundle.main.resourceURL { NSWorkspace.shared.open(folder.appendingPathComponent("Licences")) } }
         }
         CommandMenu("Scan") {
             Button("Preview") { Task { await bench.preview() } }.keyboardShortcut("r").disabled(!idle || bench.device == nil)

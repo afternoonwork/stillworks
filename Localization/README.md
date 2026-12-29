@@ -12,4 +12,4 @@ The texts of Stillworks in other languages. English is written in the code, ever
 
 `Scripts/check_languages.sh` finds texts that are missing or no longer used. The settings column is narrow: look at longer texts in the app, `Scripts/look.sh <folder> de small` makes pictures of every window.
 
-Found a wrong or odd text? For now, please report it as an issue rather than sending code.
+Found a wrong or odd text? Send a correction, or [tell us](https://github.com/afternoonwork/stillworks/issues/new?template=problem.yml).

@@ -21,10 +21,14 @@ strip -Sx $app/Contents/MacOS/Stillworks
 cp Sources/ScanKit/Resources/scanners.json $app/Contents/Resources/
 cp -R vendor/sane $app/Contents/Resources/sane
 cp -R vendor/plenka $app/Contents/Resources/plenka
-cp Scripts/build_plenka.sh Scripts/plenka-cancel.patch $app/Contents/Resources/plenka/licences/
 cp -R vendor/film $app/Contents/Resources/film
-cp Scripts/build_film.sh Scripts/nkscan-without-nikon.patch $app/Contents/Resources/film/licences/
-cp Scripts/build_sane.sh Scripts/*-infrared.patch $app/Contents/Resources/sane/licences/  # how the drivers were built, from which source, and our changes
+# Help > Licences shows this folder: our licence, those of the drivers, how they were built, and our changes to them
+licences=$app/Contents/Resources/Licences
+mkdir $licences
+cp LICENSE $licences/Stillworks.txt
+cp THIRD-PARTY.md "$licences/Parts by others.txt"
+for part in sane plenka film; do mv $app/Contents/Resources/$part/licences $licences/$part; cp Scripts/build_$part.sh $licences/$part/; done
+cp Scripts/*-infrared.patch $licences/sane/; cp Scripts/plenka-cancel.patch $licences/plenka/; cp Scripts/nkscan-without-nikon.patch $licences/film/
 [[ -f dist/Stillworks.icns ]] || { swift Scripts/make_icon.swift dist/Stillworks.iconset && iconutil -c icns dist/Stillworks.iconset -o dist/Stillworks.icns }
 cp dist/Stillworks.icns $app/Contents/Resources/
 for language in Localization/*.lproj(N); do cp -R $language $app/Contents/Resources/; done
@@ -45,7 +49,7 @@ cat > $app/Contents/Info.plist <<PLIST
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>LSApplicationCategoryType</key><string>public.app-category.photography</string>
 <key>NSHighResolutionCapable</key><true/>
-<key>NSHumanReadableCopyright</key><string>Scanner drivers: SANE, GNU General Public License. plenka, GNU Lesser General Public License. nkscan, MIT License. dimage5400, GNU General Public License.</string>
+<key>NSHumanReadableCopyright</key><string>Copyright 2026 The Stillworks authors. Free software under the GNU General Public License 3 or later. The licences of the scanner drivers are in the Help menu.</string>
 </dict></plist>
 PLIST
 

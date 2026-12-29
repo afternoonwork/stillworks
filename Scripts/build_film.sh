@@ -44,7 +44,7 @@ OUT="$ROOT/vendor/film"; mkdir -p "$OUT/licences"
 lipo -create "$CARGO_TARGET_DIR"/{x86_64,aarch64}-apple-darwin/release/stillworks-film -output "$OUT/stillworks-film"
 strip -Sx "$OUT/stillworks-film"
 codesign --force --sign - "$OUT/stillworks-film"
-cp "$ROOT/Scripts/film/LICENSE" "$OUT/licences/stillworks-film, GNU General Public License 3.txt"
+cp "$ROOT/LICENSE" "$OUT/licences/stillworks-film, GNU General Public License 3.txt"
 
 # the licence of every part travels with the program, and nothing of Nikon's does
 cargo metadata --locked --format-version 1 --filter-platform aarch64-apple-darwin > "$WORK/metadata.json"

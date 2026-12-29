@@ -3,7 +3,7 @@ import Foundation
 import Testing
 @testable import RollKit
 
-/// How long a user waits and how much memory it takes, against the targets in docs/quality.md.
+/// How long a user waits and how much memory it takes, against the targets in docs/dev/quality.md.
 /// Only runs with STILLWORKS_SPEED=1 and in release mode, because other work on the computer changes the times.
 @MainActor @Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["STILLWORKS_SPEED"] != nil)) final class SpeedTests {
     let home = FileManager.default.temporaryDirectory.appendingPathComponent("stillworks-speed-\(UUID().uuidString)")
