@@ -9,6 +9,18 @@ enum Files {
     }
 
     static var plenka: URL { sane.deletingLastPathComponent().appendingPathComponent("plenka/plenka") }
+    static var minolta: URL { sane.deletingLastPathComponent().appendingPathComponent("minolta/stillworks-minolta.py") }
+    static var python: URL {
+        #if arch(arm64)
+        let processor = "arm64"
+        #else
+        let processor = "x86_64"
+        #endif
+        return sane.deletingLastPathComponent().appendingPathComponent("python/\(processor)/bin/stillworks-python")
+    }
+
+    /// What has to stay when the app ends.
+    static var support: URL { URL.applicationSupportDirectory.appendingPathComponent("Stillworks") }
 
     /// The folder with `scanimage` and the drivers' settings.
     static var sane: URL {
