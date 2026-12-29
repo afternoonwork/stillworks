@@ -7,47 +7,48 @@ description: "How to scan slides, black and white film, medium format, 4x5 and 8
 
 ## Slides
 
-Choose the type **Slide**. Mounted slides and strips both work. Slides are not turned around, so what you see is what was on the film.
+Set the type to **Slide**. You can scan mounted slides as well as strips. Slides are already positive, so Stillworks doesn’t invert them and you see what is on the film.
 
 ## Black and white film
 
-Choose **Black and white negative**. Dust cannot be removed here: the silver in the film blocks the infrared light just as dust does.
+Set the type to **Black and white negative**. Dust removal doesn’t work with this film, because the silver in it blocks infrared light just as dust does.
 
-One exception is black and white film for colour chemistry (C-41), such as Ilford XP2 Super. It contains no silver. Choose **Colour negative** for it, and dust removal works.
+The exception is black and white film made for colour chemistry (C-41), such as Ilford XP2 Super. It contains no silver, so if you set the type to **Colour negative**, you can remove dust from it too.
 
 ## Medium format and half frames
 
-Stillworks finds the format by itself, from half frames to 6 × 12. If it is wrong, choose it under **Format**.
+Stillworks recognises formats from half frame to 6 × 12 by itself. If it gets yours wrong, choose the right one under **Format**.
 
 ## Sheet film
 
-Choose **4 × 5″** or **8 × 10″** under **Format**. 8 × 10″ needs a scanner with a light for the whole glass, such as the Epson V700 to V850. A scan cannot be larger than 4 GB. If yours is, choose a lower resolution.
+Choose **4 × 5″** or **8 × 10″** under **Format**. For 8 × 10″, your scanner needs a light that covers the whole glass, as the Epson V700 to V850 have.
+
+A scan can’t be larger than 4 GB. If yours would be, choose a lower resolution.
 
 ## Prints
 
-Choose the type **Print**. Put one print face down on the glass, close the lid and click **Preview**. Stillworks finds its edge.
+Set the type to **Print**. Put one print face down on the glass, close the lid and click **Preview**. Stillworks finds the edge of the print and puts a frame around it.
 
-A white print under a white lid may have no edge that can be seen. Then the frame is the whole glass, and you can make it smaller.
+If a white print lies under a white lid, there may be no visible edge to find. The frame then covers the whole glass, and you can make it smaller yourself.
 
 ## Film scanners
 
-Scanners only for film, such as Plustek OpticFilm, see one picture at a time. For the best colours of negatives, first make a preview of a **blank piece of the film**, for example its beginning. Then go on with the pictures.
+Scanners that only take film, such as the Plustek OpticFilm, see one picture at a time. To get the best colours from negatives, first make a preview of a **blank piece of the film**, for example the beginning of the roll. Then continue with the pictures.
 
-Nikon’s Coolscans show all pictures of a strip.
+Nikon’s Coolscans show all the pictures on a strip.
 
 ## How dust removal works
 
-Infrared light goes through the colours of the film, but not through dust and scratches. So a second scan in infrared shows only the dust, and Stillworks fills these places from the film around them. Everything else stays as it was scanned.
+Infrared light passes through the colours of the film, but dust and scratches block it. A second scan in infrared therefore shows only the dust. Stillworks fills in those places from the film around them and leaves the rest of the picture as it was scanned.
 
 ![The same piece of film with and without dust](images/dust.jpg)
 
-- It works with colour negatives and most slides. Kodachrome can cause faults.
-- It needs a scanner with infrared light. The [list of scanners](scanners.md) says which have it.
-- If dust and picture cannot be matched, the scan stays as it is and Stillworks says so.
-- You can turn it off for each picture afterwards. The raw scan is still there.
+You need a scanner with infrared light, and the [list of scanners](scanners.md) shows which ones have it. Dust removal works with colour negatives and most slides, though Kodachrome can cause faults.
+
+Sometimes the infrared scan can’t be matched with the picture. Stillworks then tells you and leaves the scan as it is. You can also turn dust removal off for any picture after scanning.
 
 ## For other film apps
 
-Do you turn your negatives around in another app? Choose **Raw scan** when you export. You get a 16-bit TIFF of exactly what the scanner saw. The infrared scan can be exported too.
+If you prefer to invert your negatives in another app, choose **Raw scan** when you export. You get a 16-bit TIFF with exactly what the scanner saw. You can export the infrared scan too, but this is still experimental.
 
 **Next:** [When something goes wrong](trouble.md)

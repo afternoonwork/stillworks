@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/images/icon.png" width="112" alt=""></p>
 <h1 align="center">Stillworks</h1>
-<p align="center">A free Mac app that brings old film scanners back to work.</p>
+<p align="center">A free Mac app that gets old film scanners working again.</p>
 <p align="center">
 <a href="https://github.com/afternoonwork/stillworks/releases/latest"><b>Download</b></a> ·
 <a href="https://afternoonwork.github.io/stillworks/">User guide</a> ·
@@ -9,14 +9,13 @@
 
 ![Stillworks with a scanned colour negative: a village by a lake](docs/images/en/picture.jpg)
 
-Many good film scanners stopped working because their maker stopped updating the software. Stillworks brings its own drivers, finds the pictures on your film and turns negatives into finished pictures.
+Many good film scanners stopped working because their maker stopped updating the software. Stillworks comes with its own drivers, so you can use them again. It finds the pictures on your film and turns negatives into finished pictures.
 
-- **35mm, medium format, sheet film, slides and prints.** Colour and black and white.
-- **Colours without film profiles.** They come from the clear film between your pictures.
-- **Removes dust and scratches** with infrared light, if the scanner has it.
-- **Raw scans are never changed.** Export JPEG, 16-bit TIFF, or the raw scan for other film apps.
-- **Private and free.** No account, no tracking, no trial. The app never uses the internet.
-- English and German. macOS 14 or newer, Intel and Apple silicon.
+It scans 35mm, medium format, sheet film, slides and prints, in colour and in black and white. You don’t need film profiles, because Stillworks works out the colours from the clear film between your pictures. If your scanner has infrared light, it can remove dust and scratches as well.
+
+Raw scans are never changed. You can export JPEG, 16-bit TIFF, or the raw scan for other film apps.
+
+Stillworks is free, with no account and no tracking, and it never uses the internet. It runs on macOS 14 or newer, on Intel and Apple silicon, in English and German.
 
 | ![Preview: every picture has its frame](docs/images/en/preview.jpg) | ![Dust removal: before and after](docs/images/dust.jpg) |
 | --- | --- |
@@ -24,20 +23,20 @@ Many good film scanners stopped working because their maker stopped updating the
 
 ## Scanners
 
-Canon CanoScan, Epson Perfection and Expression, Nikon Coolscan, Minolta DiMAGE Scan, Plustek OpticFilm, Reflecta and others: **[the full list](https://afternoonwork.github.io/stillworks/scanners)**.
+Stillworks has drivers for scanners from the Canon CanoScan, Epson Perfection and Expression, Nikon Coolscan, Minolta DiMAGE Scan, Plustek OpticFilm and Reflecta ranges, among others. To see if yours is one of them, look at **[the full list](https://afternoonwork.github.io/stillworks/scanners)**.
 
-- **Tested:** somebody has scanned with this model and Stillworks. So far: Canon CanoScan 8800F.
+- **Tested:** somebody has scanned with this model and Stillworks. So far that is only the Canon CanoScan 8800F.
 - **Supported:** Stillworks has a driver for this model.
 
-Yours is supported? [Tell us how it went](https://github.com/afternoonwork/stillworks/issues/new?template=scanner.yml), and it moves to Tested.
+If yours is only Supported so far, [tell us how it went](https://github.com/afternoonwork/stillworks/issues/new?template=scanner.yml) and we can move it to Tested.
 
 ## Install
 
 1. Download the `.dmg` from the [latest release](https://github.com/afternoonwork/stillworks/releases/latest), open it and drag Stillworks to Applications.
-2. Open Stillworks. macOS stops it, because it has no paid signature from Apple. Click **Done**.
+2. Open Stillworks. macOS blocks it, because it has no paid signature from Apple. Click **Done**.
 3. Go to **System Settings › Privacy & Security**, scroll down and click **Open Anyway**. You need to do this once for each version.
 
-Then: [your first roll, step by step](https://afternoonwork.github.io/stillworks/first-roll).
+Once it opens, the guide takes you through [your first roll, step by step](https://afternoonwork.github.io/stillworks/first-roll).
 
 ## Build it yourself
 
@@ -48,10 +47,10 @@ Scripts/build_sane.sh && Scripts/build_plenka.sh && Scripts/build_film.sh    # t
 Scripts/build_app.sh                                                         # dist/Stillworks.app
 ```
 
-More in [CONTRIBUTING.md](CONTRIBUTING.md). Why things are as they are: [docs/dev](docs/dev/decisions.md).
+There is more in [CONTRIBUTING.md](CONTRIBUTING.md), and [docs/dev](docs/dev/decisions.md) explains why things are the way they are.
 
 ## Licence and thanks
 
 Stillworks is free software under the [GNU General Public License 3 or later](LICENSE).
 
-It stands on the work of others: [SANE](http://www.sane-project.org) drives most scanners, [plenka](https://github.com/mathgl67/plenka) the film side of the Epson V600, [nkscan](https://github.com/activexray/nkscan) the Nikon Coolscans, and our Minolta driver follows [dimage5400](https://github.com/verysimples/dimage5400). Versions and licences: [THIRD-PARTY.md](THIRD-PARTY.md).
+It depends on the work of others. [SANE](http://www.sane-project.org) drives most scanners, [plenka](https://github.com/mathgl67/plenka) runs the film side of the Epson V600, and [nkscan](https://github.com/activexray/nkscan) runs the Nikon Coolscans. Our Minolta driver follows [dimage5400](https://github.com/verysimples/dimage5400). Versions and licences are listed in [THIRD-PARTY.md](THIRD-PARTY.md).

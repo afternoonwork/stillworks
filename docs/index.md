@@ -5,18 +5,17 @@ description: "A free Mac app for old film scanners. It finds the scanner, scans 
 
 # Stillworks
 
-Stillworks is a free Mac app that brings old film scanners back to work. It finds your scanner, scans 35mm, medium format and sheet film, and turns negatives into finished pictures. It scans prints too.
+Stillworks is a free Mac app that gets old film scanners working again. It scans 35mm, medium format and sheet film, and it turns your negatives into finished pictures. You can use it for slides and prints too.
 
 ![Stillworks with a scanned colour negative: a village by a lake](images/en/picture.jpg)
 
 **[Download Stillworks](https://github.com/afternoonwork/stillworks/releases/latest)** · for macOS 14 or newer, Intel and Apple silicon · [Is my scanner supported?](scanners.md)
 
-- **Negatives, slides, black and white.** The colours come from the clear film between your pictures, so there is no film profile to choose.
-- **Finds the pictures by itself.** Put the film into the holder, press Preview, and every picture has its frame.
-- **Removes dust and scratches** with infrared light, if your scanner has it.
-- **Keeps your scans.** The raw scan is never changed. Export finished JPEG or TIFF files, or the raw scan for other film apps.
-- **Private.** No account, no tracking. The app never uses the internet.
-- **Free and open.** GNU General Public License. No trial, no payment.
+Put your film in the holder and press Preview, and Stillworks finds the pictures and draws a frame around each one. You don’t have to choose a film profile, because it works out the colours from the bare film between your pictures. If your scanner has infrared light, Stillworks can also use it to remove dust and scratches.
+
+Your corrections never change the raw scan. When you’re happy with a picture, export it as a JPEG or TIFF. You can also export the raw scan and carry on in another film app.
+
+Stillworks is open source under the GNU General Public License. You don’t need an account, nothing is tracked, and the app never uses the internet.
 
 ## Install
 
@@ -25,12 +24,14 @@ Stillworks is a free Mac app that brings old film scanners back to work. It find
 
 ## The first start
 
-macOS stops the app the first time. Apple asks 99 dollars a year for a signature, and Stillworks is free, so it has none.
+The first time you open Stillworks, macOS will block it. Apple charges 99 dollars a year for the signature that would prevent this, and since Stillworks is free, it doesn’t have one. You can allow the app yourself:
 
-1. Open Stillworks. In the message, click **Done**, not “Move to Trash”.
-2. Open **System Settings › Privacy & Security** and scroll down. Next to “Stillworks was blocked”, click **Open Anyway**.
-3. Confirm with your password or Touch ID, and click **Open Anyway** once more.
+1. Open Stillworks. When the message appears, click **Done**, not “Move to Trash”.
+2. Open **System Settings › Privacy & Security** and scroll down until you see “Stillworks was blocked”. Click **Open Anyway** next to it.
+3. Confirm with your password or Touch ID, then click **Open Anyway** once more.
 
-You need to do this only once for each version. If you want to be sure that the file is the real one, compare it with `checksums.txt` on the download page: `shasum -a 256 ~/Downloads/Stillworks-*.dmg`.
+You only need to do this once for each version.
+
+If you want to be sure that you have the real file, run `shasum -a 256 ~/Downloads/Stillworks-*.dmg` in Terminal and compare the result with `checksums.txt` on the download page.
 
 **Next:** [Your first roll](first-roll.md)
