@@ -33,13 +33,13 @@ Found and fixed: the button for scanning vanished in a small window; two German 
 
 Still open: pointing at clear film or at a grey place needs a mouse. A real VoiceOver user has not tried it.
 
-## 4. Compliance
+## 4. Accessibility, privacy, licences
 - Contrast by WCAG 2.1 AA, held by `ContrastTests`: 5 of 10 pairs were too weak at first, none now.
 - Every finished file names its colour profile. JPEGs did not at first.
 - The app never talks to the network and collects nothing. `scanimage` could reach network scanners, but its settings, which the app writes, switch that off.
 - `build_app.sh` stops if the app contains the home folder of whoever builds it.
-- Licence texts, build script and patch of the drivers travel with the app. Before a download exists, the complete source of the drivers must lie beside it.
-- Not done: a signature from Apple (needs a developer account), legal advice.
+- Licence texts, build scripts and changes of the drivers travel with the app. Each release has the complete source of the drivers beside it.
+- No signature from Apple: it costs money each year. The guide explains the first start.
 
 ## 5. Real scanner
 `STILLWORKS_SCANNER=<new folder> swift test … --filter RealScannerTests`, CanoScan 8800F, 6x6 colour negatives.

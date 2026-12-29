@@ -16,7 +16,7 @@
   - A test opens the real window and goes from an empty start to exported files, with a drawn film or a recorded scan. `STILLWORKS_SHOTS=<folder>` keeps its pictures.
   - `Scripts/check_languages.sh` finds texts that are missing in a language or no longer used.
   - `Scripts/build_app.sh` makes one app for both processors. Started on Intel in English, German, French and Japanese.
-  - The packed app was used with the 8800F: found it, made the preview, scanned three 6x6 pictures with dust removal. Results and targets: `docs/quality.md`.
+  - The packed app was used with the 8800F: found it, made the preview, scanned three 6x6 pictures with dust removal. Results and targets: `quality.md`.
 
 - Prints: one at a time from the glass, 300 or 600 dpi, also with scanners that have no light for film. Tried with one real page on the 8800F, everything else is drawn: white, grey and black lids, a page in the corner or free on the glass, A4 over nearly all of it.
 
@@ -24,7 +24,7 @@
 - Sheet film (4x5 and 8x10 inch), infrared for the large Epsons, and the Epson V500, V550 and V600 through Epson's own driver. All of it drawn or worked out from the drivers only.
 
 ## Known limits
-- Epson's ICA driver needs Rosetta on Apple silicon, which ends with macOS 28. The ways out are in `docs/decisions.md`.
+- Epson's ICA driver needs Rosetta on Apple silicon, which ends with macOS 28. The ways out are in `decisions.md`.
 - V600: film needs plenka and Epson's installed driver. A frame that begins in the first 4.6 mm of the film area is cut there, because plenka goes only where Epson's own programs were seen to go. With dust removal it always scans at 3200 dpi or finer, so low resolutions take as long. Cancelling waits until the scanner has measured itself.
 - Minolta 5400 and 5400 II: connecting takes longer, because the scanner measures its light first. The preview shows every slot of the holder and is not focused, the scans are. Cancelling waits for the end of the picture, and then the holder comes out. Faint stripes may show, see the film profile in `decisions.md`. The Grain Dissolver of the 5400 is not used. The APS holder was not looked at.
 - The Epsons that need Epson's own driver have no dust removal in Stillworks. Slides may be too light, because their driver's brightness curve is unknown. If that driver sets the exposure anew for each scan, the colours of a roll may differ from picture to picture.
@@ -40,7 +40,7 @@
 - A driver that cannot switch its brightness curve off stretches a negative evenly, which the colour balance takes back. Slides from such a driver would be too light. The file `ScanRecord` says which it was (`straight`).
 
 ## Not tested
-- The Epsons that need Epson's own driver (17 models, see `README.md`): whether macOS and Epson's driver do what their descriptions say. Infrared and 8x10 on a real V700, V750, V800 or V850. Real sheet film.
+- The Epsons that need Epson's own driver (17 models, see the scanner page of the guide): whether macOS and Epson's driver do what their descriptions say. Infrared and 8x10 on a real V700, V750, V800 or V850. Real sheet film.
 - The V600 through plenka: only plenka's simulated scanner and a stand-in program were used. Slides, 1600 and 6400 dpi were not tried on a real one by plenka's author either. Whether macOS lets go of the scanner after Epson's driver scanned a print.
 - Nikon's film scanners through nkscan: only a pretend LS-50 made from recordings, a stand-in program and drawn film were used. nkscan's authors report tests on real ones: LS-50 with all holders, LS-40 and LS-5000 with some. Our own program has never met one. Not tried either: whether the start-up exposure is right, and whether looking for the pictures works when SANE's driver was used in between.
 - The Minolta 5400 and 5400 II: only a pretend scanner of ours and a stand-in program were used. Whether the holder comes in as the app expects, and the levels with longer exposures, are open.
@@ -50,14 +50,13 @@
 - The waiting for a scanner that was just switched on.
 - A real VoiceOver user, and somebody who works with the keys only.
 
-## Next
-A stage starts when the one before it has reached its goal, not on a date.
-
-- **A. Safe to share.** Step 5: 8-bit and odd resolutions, measurement without film, "Test my scanner". Final app identifier, a signature from Apple, a disk image with the complete source of the drivers beside it. Goal: a stranger can install it and send a report.
-- **B. Free beta.** Volunteers test their scanners. Goal: 5 film scanners confirmed, one of them on Apple silicon, and no known fault that loses scans.
-- **C. Ready to sell.** Licence, shop, website, legal texts, a `LICENSE` file. Goal: one real purchase works from end to end.
-- **D. Version 1.0.** Only confirmed scanners are advertised.
-- **E. After that.** Each new macOS is tested while it is in beta. The EU's Cyber Resilience Act applies in full from 2027-12-11.
+## If you take this over
+- **Reports come first.** Each good one goes into `Scripts/confirmed.json` as `"vendor:product": {"level": "confirmed"}`. Then `python3 -I Scripts/make_scanner_list.py <unpacked sane-backends folder>` makes the list anew. Nothing else may call a scanner tested.
+- **A new release:** `git tag v0.9.1`, push the tag, look at the draft on GitHub, press Publish. `Scripts/build_release.sh 0.9.1` does the same on any Mac.
+- **A new SANE:** when 1.5 is out, take it instead of the fixed commit in `Scripts/build_sane.sh`, and see whether the two patches are still needed. Build, run the tests, make the scanner list anew, and scan with a real 8800F.
+- **Rosetta ends with macOS 28.** From then on the Epsons that need Epson's own driver do not work on Apple silicon, except the V550 and the film side of the V600. The ways out are in `decisions.md`.
+- **Owners wanted:** Plustek OpticFilm 135 and 135i, PrimeFilm 1800 AFL, Nikon with FireWire or SCSI. See `decisions.md`.
+- **Known gaps:** scans with 8 bits and odd resolutions, dust removal with Reflecta, choosing another frame with the Dual IV, and measuring uneven light without film.
 
 ## To consider, not decided
 - Real document scanning: PDF, several pages in one file, text recognition, straightening. Only then would "Document" be the right name.

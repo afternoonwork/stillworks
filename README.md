@@ -2,7 +2,7 @@
 
 A Mac app that brings old film scanners back to work: it finds the scanner, scans 35mm, medium format and sheet film, and turns negatives into finished pictures. It also scans prints from the glass, with scanners that have no light for film too.
 
-**State:** in development, nothing to download yet. The app runs from the preview to finished pictures and was used with one real scanner. What is tested and what is not: `docs/status.md`. Our targets for speed, usability and compliance: `docs/quality.md`.
+**State:** in development, nothing to download yet. The app runs from the preview to finished pictures and was used with one real scanner. What is tested and what is not: `docs/dev/status.md`. Our targets for speed, usability and compliance: `docs/dev/quality.md`.
 
 ## Build
 
@@ -36,12 +36,8 @@ Slide scanners from Pacific Image and Reflecta share USB numbers: PowerSlide 365
 
 Epson's ICA driver 5.8.23 is made for Intel processors. A Mac with Apple silicon needs Rosetta for it, and Apple ends Rosetta for such programs with macOS 28. Only the V550 has a newer driver from Epson for both processors: it comes with Epson Scan 2.
 
-## Rights
+## Licence
 
-The code of Stillworks can be read here, but it has no open licence yet: all rights reserved. Please do not send code for now; reports are welcome.
+Stillworks is free software under the [GNU General Public License 3 or later](LICENSE). The scanner drivers and other parts keep their own licences, see [THIRD-PARTY.md](THIRD-PARTY.md).
 
-This does not cover SANE. The scanner drivers are SANE, at one fixed state of its main version after 1.4.0 (2026-12-27), under the GNU General Public License version 2 (some parts also allow later versions), run as a separate program. `Scripts/build_sane.sh` fetches their complete source and builds it. `Scripts/8800f-infrared.patch` and `Scripts/epson2-infrared.patch` are our only changes to them and are under the same licence.
-
-It does not cover plenka 0.5.0 either, which is under the GNU Lesser General Public License 2.1 or later and also runs as a separate program. `Scripts/build_plenka.sh` builds it from its source with one change of ours, `Scripts/plenka-cancel.patch`. The app carries the licences, the script and the change.
-
-Nor does it cover our program for film scanners in `Scripts/film`. It is under the GNU General Public License 3 or later and runs as a separate program. Its Minolta part follows [dimage5400](https://github.com/verysimples/dimage5400) by verysimples, under the same licence. Its Nikon part uses nkscan 0.24.1, under the MIT License or the Apache License 2.0. `Scripts/build_film.sh` builds it, and `Scripts/nkscan-without-nikon.patch` takes out data that belong to Nikon. The app carries the licences of all parts.
+Changes, translations and reports are welcome: [CONTRIBUTING.md](CONTRIBUTING.md).
