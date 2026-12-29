@@ -3,11 +3,11 @@ import Foundation
 /// A scanner that is plugged in and may be used.
 public struct FilmScanner: Sendable {
     public let known: KnownScanner
-    let sane: Sane?, maker: MakerScanner?, plenka: Plenka?, nikon: Nikon?, minolta: Minolta?  // one of them drives it
+    let sane: Sane?, maker: MakerScanner?, plenka: Plenka?, film: FilmProgram?  // one of them drives it
     public let abilities: Abilities
 
-    init(known: KnownScanner, sane: Sane? = nil, maker: MakerScanner? = nil, plenka: Plenka? = nil, nikon: Nikon? = nil, minolta: Minolta? = nil, abilities: Abilities) {
-        (self.known, self.sane, self.maker, self.plenka, self.nikon, self.minolta, self.abilities) = (known, sane, maker, plenka, nikon, minolta, abilities)
+    init(known: KnownScanner, sane: Sane? = nil, maker: MakerScanner? = nil, plenka: Plenka? = nil, film: FilmProgram? = nil, abilities: Abilities) {
+        (self.known, self.sane, self.maker, self.plenka, self.film, self.abilities) = (known, sane, maker, plenka, film, abilities)
     }
     public var name: String { known.names[0] }
 
@@ -33,24 +33,16 @@ public struct FilmScanner: Sendable {
             let maker = try MakerScanner(known)
             do { return FilmScanner(known: known, maker: maker, abilities: try maker.abilities()) } catch { maker.close(); throw error }
         }
-        if known.driver == Nikon.driver {
+        if [FilmProgram.nikon, FilmProgram.minolta].contains(known.driver) {
             do {
-                guard let nikon = Nikon(known) else { throw ScanError.driverMissing }
-                return FilmScanner(known: known, nikon: nikon, abilities: try nikon.abilities())
+                guard let film = try FilmProgram(known) else { throw ScanError.driverMissing }
+                return FilmScanner(known: known, film: film, abilities: try film.abilities())
             } catch {
-                if error as? ScanError == .notReady || Nikon.fallback(known) == nil { throw error }
+                if let e = error as? ScanError, e == .notReady || known.driver == FilmProgram.minolta && [.busy, .connection].contains(e) { throw e }
+                if FilmProgram.fallback(known) == nil { throw error }
             }
         }
-        if known.driver == Minolta.driver {
-            do {
-                guard let minolta = try Minolta(known) else { throw ScanError.driverMissing }
-                return FilmScanner(known: known, minolta: minolta, abilities: try minolta.abilities())
-            } catch {
-                if let e = error as? ScanError, [.notReady, .busy, .connection].contains(e) { throw e }
-                if Minolta.fallback(known) == nil { throw error }
-            }
-        }
-        let sane = try Sane(driver: fallback(known) ?? known.driver, usb: USBNumber(vendor: known.vendor, product: known.product))
+        let sane = try Sane(driver: FilmProgram.fallback(known) ?? known.driver, usb: USBNumber(vendor: known.vendor, product: known.product))
         do { return FilmScanner(known: known, sane: sane, abilities: try sane.abilities()) } catch {
             sane.cleanUp()
             throw error as? ScanError == .notFound ? ScanError.notReady : error  // macOS sees it, the driver does not yet
@@ -64,10 +56,7 @@ public struct FilmScanner: Sendable {
         return FilmScanner(known: known, sane: sane, abilities: try sane.abilities())
     }
 
-    /// SANE's driver as the second choice, for scanners that another program drives.
-    static func fallback(_ known: KnownScanner) -> String? { Nikon.fallback(known) ?? Minolta.fallback(known) }
-
-    public func job() -> ScanJob { ScanJob(sane: sane, maker: maker, plenka: plenka, nikon: nikon, minolta: minolta, scanner: name) }
+    public func job() -> ScanJob { ScanJob(sane: sane, maker: maker, plenka: plenka, film: film, scanner: name) }
 
     public func cleanUp() { sane?.cleanUp(); maker?.close(); plenka?.cleanUp() }
 }

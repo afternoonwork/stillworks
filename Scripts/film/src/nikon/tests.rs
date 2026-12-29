@@ -2,8 +2,9 @@
 //! nkscan then takes the frames from the pages, eight in a row. Each dot says where on the film it lies.
 
 use super::*;
+use crate::STOP;
 use nkscan::transport::{self, BoxFuture, Completion, Data, Sense, Status, Transport};
-use std::{collections::HashMap, sync::{Arc, Mutex}, time::Duration};
+use std::{path::PathBuf, sync::atomic::Ordering, collections::HashMap, sync::{Arc, Mutex}, time::Duration};
 
 #[derive(Default)]
 struct Seen {
@@ -121,7 +122,7 @@ struct Run {
 
 impl Run {
     fn new(name: &str) -> Self {
-        let folder = std::env::temp_dir().join(format!("stillworks-nikon-{name}-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("stillworks-film-{name}-{}", std::process::id()));
         fs::create_dir_all(&folder).unwrap();
         Self { folder, seen: Arc::default() }
     }
@@ -165,9 +166,9 @@ impl Drop for Run {
 /// Back from the full 16 bits to the 14 of the scanner.
 fn sent(v: u16) -> usize { (f64::from(v) * 16383.0 / 65535.0).round() as usize }
 
-// One test: they share the stop flag.
 #[test]
 fn a_strip_becomes_one_long_film() {
+    let _alone = crate::ALONE.lock();
     let run = Run::new("strip");
     let text = pollster::block_on(async { info(&mut run.session(|_| {}), &run.folder.join("state")).await }).unwrap();
     assert!(text.starts_with("resolutions 100,") && text.contains(",400,") && text.contains(",2000,4000\nwidth 25.06\nheight 1708"), "{text}");

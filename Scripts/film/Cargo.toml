@@ -1,12 +1,13 @@
 [package]
-name = "stillworks-nikon"
+name = "stillworks-film"
 version = "0.1.0"
 edition = "2024"
-license = "MIT OR Apache-2.0"
+license = "GPL-3.0-or-later"
 
-# build_nikon.sh puts nkscan beside this folder
+# build_film.sh puts nkscan beside this folder
 [dependencies]
 nkscan = { path = "../nkscan" }
+nusb = "0.2"
 pollster = "1"
 
 [profile.release]

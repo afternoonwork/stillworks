@@ -60,17 +60,17 @@ public struct ScanRecord: Codable, Sendable, Equatable {
 
 /// One scan. Make a new one for each.
 public final class ScanJob: @unchecked Sendable {
-    let sane: Sane?, maker: MakerScanner?, plenka: Plenka?, nikon: Nikon?, minolta: Minolta?, scanner: String  // one of the five drives it
+    let sane: Sane?, maker: MakerScanner?, plenka: Plenka?, film: FilmProgram?, scanner: String  // one of the four drives it
     var stallSeconds = 180.0  // the lamp warms up and the scanner measures itself without sending anything
     var cancelSeconds = 60.0
     private let lock = NSLock()
     private var wantsCancel = false
 
-    init(sane: Sane?, maker: MakerScanner? = nil, plenka: Plenka? = nil, nikon: Nikon? = nil, minolta: Minolta? = nil, scanner: String) {
-        (self.sane, self.maker, self.plenka, self.nikon, self.minolta, self.scanner) = (sane, maker, plenka, nikon, minolta, scanner)
-        if plenka != nil || nikon != nil { cancelSeconds = 240 }  // they only stop while the picture arrives, and measure or focus for a while before
-        if nikon != nil { stallSeconds = 600 }  // it focuses first, and some send nothing before the whole picture is scanned
-        if minolta != nil { (stallSeconds, cancelSeconds) = (600, 900) }  // it always reads a picture to its end, and measures itself without a word
+    init(sane: Sane?, maker: MakerScanner? = nil, plenka: Plenka? = nil, film: FilmProgram? = nil, scanner: String) {
+        (self.sane, self.maker, self.plenka, self.film, self.scanner) = (sane, maker, plenka, film, scanner)
+        if plenka != nil || film != nil { cancelSeconds = 240 }  // they only stop while the picture arrives, and measure or focus for a while before
+        if film != nil { stallSeconds = 600 }  // it focuses first, and some send nothing before the whole picture is scanned
+        if film?.known.driver == FilmProgram.minolta { cancelSeconds = 900 }  // it always reads a picture to its end, and measures itself without a word
     }
 
     /// The driver ends the scan properly and sends the carriage home. That can take some seconds.
@@ -85,7 +85,7 @@ public final class ScanJob: @unchecked Sendable {
         let request = plenka != nil && request.source.light != .glass ? Plenka.reachable(request) : request
         let part = file.appendingPathExtension("part"), dark = request.infrared?.appendingPathExtension("part")
         for f in [file, request.infrared].compactMap(\.self).flatMap({ [$0, side($0)] }) where manager.fileExists(atPath: f.path) { throw ScanError.exists(f.lastPathComponent) }
-        let together = plenka != nil || nikon != nil || minolta != nil
+        let together = plenka != nil || film != nil
         if request.infrared != nil, !together || request.source.light != .film { throw ScanError.notAvailable("infrared together with this picture") }
         if together, request.source.light == .infrared { throw ScanError.notAvailable("infrared without the colours") }
         var arguments = try request.arguments(), driver = sane?.driver ?? MakerScanner.driver
@@ -114,18 +114,12 @@ public final class ScanJob: @unchecked Sendable {
             arguments.removeLast(2)  // the folder is gone after the scan
             try manager.moveItem(at: folder.appendingPathComponent("scan.tiff"), to: part)
             if let dark { try manager.moveItem(at: folder.appendingPathComponent("scan-ir.tiff"), to: dark) }
-        } else if let nikon {
-            arguments = try Nikon.arguments(request)
-            driver = Nikon.driver
+        } else if let film {
+            arguments = try FilmProgram.arguments(request)
+            driver = film.known.driver
             for f in [part, dark].compactMap(\.self) { try? manager.removeItem(at: f) }  // it does not write over a file
-            _ = try scan(nikon.process("scan", arguments + ["--output", part.path] + (dark.map { ["--infrared", $0.path] } ?? [])), log: nikon.log, one, progress,
-                         fraction: Nikon.fraction, error: { _, text in Nikon.error(text) })
-        } else if let minolta {
-            arguments = try Minolta.arguments(request)
-            driver = Minolta.driver
-            for f in [part, dark].compactMap(\.self) { try? manager.removeItem(at: f) }  // it does not write over a file
-            _ = try scan(minolta.process("scan", arguments + ["--output", part.path] + (dark.map { ["--infrared", $0.path] } ?? [])), log: minolta.log, one, progress,
-                         fraction: Minolta.fraction, error: { _, text in Minolta.error(text) })
+            _ = try scan(film.process("scan", arguments + ["--output", part.path] + (dark.map { ["--infrared", $0.path] } ?? [])), log: film.log, one, progress,
+                         fraction: FilmProgram.fraction, error: { _, text in FilmProgram.error(text) })
         } else if let maker {
             if cancelled { throw ScanError.cancelled }
             try maker.scan(request, to: part, stall: stallSeconds, cancelled: { self.cancelled }, progress: progress)
@@ -133,7 +127,7 @@ public final class ScanJob: @unchecked Sendable {
             missing = try lines(scan(sane.process(arguments + ["--format=tiff", "--progress", "--output-file=\(part.path)"]), log: sane.configuration.appendingPathComponent("log.txt"), one, progress,
                                      fraction: Self.fraction, error: { p, text in
                 let error = sane.error(p, text)
-                return error == .notFound && USB.scanners().contains(where: { $0.driver == sane.driver || FilmScanner.fallback($0) == sane.driver }) ? .notReady : error
+                return error == .notFound && USB.scanners().contains(where: { $0.driver == sane.driver || FilmProgram.fallback($0) == sane.driver }) ? .notReady : error
             }))
         }
         let seconds = (Date().timeIntervalSince(started) * 10).rounded() / 10
@@ -269,6 +263,6 @@ struct OneAtATime {
         var path = [CChar](repeating: 0, count: 4096)
         guard proc_pidpath(process, &path, UInt32(path.count)) > 0 else { return false }
         let name = String(decoding: path.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)), as: UTF8.self)
-        return ["/scanimage", "/plenka", "/stillworks-nikon", "/stillworks-python"].contains(where: name.hasSuffix)
+        return ["/scanimage", "/plenka", "/stillworks-film"].contains(where: name.hasSuffix)
     }
 }

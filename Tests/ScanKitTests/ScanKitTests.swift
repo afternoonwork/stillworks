@@ -27,22 +27,22 @@ let hasSane = FileManager.default.isExecutableFile(atPath: Files.sane.appendingP
         func find(_ v: UInt16, _ p: UInt16) -> KnownScanner? { .find(USBNumber(vendor: v, product: p)) }
         #expect(find(0x04a9, 0x1901)?.level == .tested)
         #expect(find(0x04a9, 0x1908)?.level == .expected)  // 9000F
-        #expect(find(0x0686, 0x400e)?.driver == Minolta.driver)  // the last model of its maker in SANE's file
+        #expect(find(0x0686, 0x400e)?.driver == FilmProgram.minolta)  // the last model of its maker in SANE's file
         #expect(find(0x04b8, 0x012c)?.driver == "epson2")  // V700, also in the older epson driver
         for v in [0x0116, 0x0118, 0x0119, 0x0121, 0x0122, 0x012d, 0x012e, 0x012f, 0x0130, 0x0131, 0x013b, 0x0142, 0x014a, 0x080a] as [UInt16] {  // Epsons that are not in SANE
             #expect(find(0x04b8, v)?.driver == MakerScanner.driver && find(0x04b8, v)?.level == .limited && find(0x04b8, v)?.film == true)
         }
         #expect(find(0x04b8, 0x013a)?.driver == Plenka.driver && find(0x04b8, 0x013a)?.level == .limited)  // V600
-        for p in [0x4000, 0x4001, 0x4002] as [UInt16] { #expect(find(0x04b0, p)?.driver == Nikon.driver && find(0x04b0, p)?.level == .limited && find(0x04b0, p)?.film == true) }
-        #expect(find(0x04b0, 0x4000).flatMap(Nikon.fallback) == "coolscan3" && find(0x04b0, 0x4001).flatMap(Nikon.fallback) == "coolscan3")
-        #expect(find(0x04b0, 0x4002).flatMap(Nikon.fallback) == nil)  // SANE's driver was never tried with the LS-5000
+        for p in [0x4000, 0x4001, 0x4002] as [UInt16] { #expect(find(0x04b0, p)?.driver == FilmProgram.nikon && find(0x04b0, p)?.level == .limited && find(0x04b0, p)?.film == true) }
+        #expect(find(0x04b0, 0x4000).flatMap(FilmProgram.fallback) == "coolscan3" && find(0x04b0, 0x4001).flatMap(FilmProgram.fallback) == "coolscan3")
+        #expect(find(0x04b0, 0x4002).flatMap(FilmProgram.fallback) == nil)  // SANE's driver was never tried with the LS-5000
         #expect(find(0x04a9, 0x2228)?.reason == .damage)  // 4400F
         #expect(find(0x132b, 0x000a)?.driver == "avision" && find(0x132b, 0x000a)?.film == true)  // Dual IV, new after SANE 1.4.0
         #expect(find(0x07b3, 0x1825)?.level == .limited)  // the second OpticFilm 8200i
         for product: UInt16 in [0x400e, 0x0012] {  // Minolta Elite 5400 and 5400 II
             let minolta = try #require(find(product == 0x0012 ? 0x132b : 0x0686, product))
-            #expect(minolta.driver == Minolta.driver && minolta.level == .limited && minolta.film)
-            #expect(Minolta.fallback(minolta) == (product == 0x400e ? "avision" : nil))
+            #expect(minolta.driver == FilmProgram.minolta && minolta.level == .limited && minolta.film)
+            #expect(FilmProgram.fallback(minolta) == (product == 0x400e ? "avision" : nil))
         }
         let slides = find(0x05e3, 0x0142)  // one number for several slide scanners
         #expect(slides?.driver == "pieusb" && slides?.level == .limited)
@@ -247,31 +247,20 @@ let hasSane = FileManager.default.isExecutableFile(atPath: Files.sane.appendingP
         #expect(Plenka.error("Error: the V600's carriages are not at rest (a scan was interrupted): switch the scanner off and on") == .connection)
     }
 
-    @Test func nikonsWords() throws {
-        let a = try #require(Nikon.abilities("resolutions 100,400,2000,4000\nwidth 25.06\nheight 1708.60\n"))
+    @Test func theWordsOfOurProgram() throws {
+        let a = try #require(FilmProgram.abilities("resolutions 100,400,2000,4000\nwidth 25.06\nheight 1708.60\n"))
         #expect(a.together && a.sources.map(\.light) == [.film, .infrared] && a.source(.film)?.resolutions == [100, 400, 2000, 4000] && a.source(.film)?.height == 1708.6)
-        #expect(Nikon.abilities("width 25.06") == nil)
-        #expect(Nikon.fraction("0.0%\n12.5%\n") == 0.125 && Nikon.fraction("") == nil)
-        #expect(Nikon.error("0.0%\nno-film: No film or holder is loaded\n") == .noFilm)
-        #expect(Nikon.error("film-moved: the film was moved since the preview") == .filmMoved)
-        #expect(Nikon.error("busy: x") == .busy && Nikon.error("connection: x") == .connection && Nikon.error("not-found: x") == .notReady)
-        #expect(Nikon.error("other: a: b") == .other("a: b") && Nikon.error("thread main panicked") == .other("thread main panicked") && Nikon.error("") == .other(""))
+        #expect(FilmProgram.abilities("width 25.06") == nil)
+        #expect(FilmProgram.fraction("0.0%\n12.5%\n") == 0.125 && FilmProgram.fraction("") == nil)
+        #expect(FilmProgram.error("0.0%\nno-film: No film or holder is loaded\n") == .noFilm)
+        #expect(FilmProgram.error("film-moved: the film was moved since the preview") == .filmMoved)
+        #expect(FilmProgram.error("busy: x") == .busy && FilmProgram.error("connection: x") == .connection && FilmProgram.error("not-found: x") == .notReady)
+        #expect(FilmProgram.error("other: a: b") == .other("a: b") && FilmProgram.error("thread main panicked") == .other("thread main panicked") && FilmProgram.error("") == .other(""))
         let film = try #require(a.source(.film))
-        #expect(try Nikon.arguments(ScanRequest(source: film, dpi: 400, film: .slide)) == ["--film", "positive", "--dpi", "400"])
-        #expect(throws: ScanError.self) { try Nikon.arguments(ScanRequest(source: film, dpi: 300)) }
+        #expect(try FilmProgram.arguments(ScanRequest(source: film, dpi: 400, film: .slide)) == ["--film", "positive", "--dpi", "400"])
+        #expect(throws: ScanError.self) { try FilmProgram.arguments(ScanRequest(source: film, dpi: 300)) }
     }
 
-    @Test func minoltasWords() throws {
-        #expect(Minolta.fraction("0.0%\n12.5%\n") == 0.125 && Minolta.fraction("no-film: x") == nil)
-        #expect(Minolta.error("40.0%\nno-film: no film holder inserted\n") == .noFilm)
-        #expect(Minolta.error("busy: Access denied") == .busy && Minolta.error("not-found: no such scanner") == .notReady)
-        #expect(Minolta.error("other: status 0x02: sense") == .other("status 0x02: sense"))
-        let a = try #require(Minolta.abilities("resolutions 675,1350,2700,5400\nwidth 25.06\nheight 248.52\n"))
-        #expect(a.together && a.source(.film)?.resolutions == [675, 1350, 2700, 5400] && a.source(.infrared)?.height == 248.52)
-        #expect(Minolta.abilities("resolutions \nwidth 25") == nil)
-    }
-
-    /// Asks macOS, and finds nothing: such a number does not exist.
     @Test func aMissingMakersDriverIsNamed() async throws {
         let known = KnownScanner(vendor: 0xffff, product: 0xffff, names: ["No scanner"], driver: MakerScanner.driver, level: .limited, reason: .none, film: true)
         await #expect(throws: ScanError.needsMakerDriver("No scanner")) {
@@ -463,15 +452,15 @@ let hasSane = FileManager.default.isExecutableFile(atPath: Files.sane.appendingP
         #expect(FileManager.default.fileExists(atPath: f.appendingPathComponent("stopped").path))
     }
 
-    /// A small script in place of our Nikon program.
-    private func pretendNikon(_ folder: URL, _ script: String) throws -> FilmScanner {
-        let program = folder.appendingPathComponent("stillworks-nikon")
+    /// A small script in place of our program for film scanners.
+    private func pretendProgram(_ folder: URL, _ script: String) throws -> FilmScanner {
+        let program = folder.appendingPathComponent("stillworks-film")
         try ("#!/bin/bash\necho \"$@\" >> '\(folder.path)/said'\nif [ \"$1\" = info ]; then printf 'resolutions 400,1000,4000\\nwidth 25.06\\nheight 1708.60\\n'; exit 0; fi\n" + script)
             .write(to: program, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: program.path)
-        let known = KnownScanner(vendor: 0x04b0, product: 0x4001, names: ["LS-50"], driver: Nikon.driver, level: .limited, reason: .none, film: true)
-        let nikon = try #require(Nikon(known, program: program, folder: folder))
-        return FilmScanner(known: known, nikon: nikon, abilities: try nikon.abilities())
+        let known = KnownScanner(vendor: 0x04b0, product: 0x4001, names: ["LS-50"], driver: FilmProgram.nikon, level: .limited, reason: .none, film: true)
+        let ours = try #require(try FilmProgram(known, program: program, folder: folder))
+        return FilmScanner(known: known, film: ours, abilities: try ours.abilities())
     }
 
     @Test func nikonBringsColourAndInfraredTogether() throws {
@@ -480,7 +469,7 @@ let hasSane = FileManager.default.isExecutableFile(atPath: Files.sane.appendingP
         let sane = try FilmScanner.pretend()
         defer { sane.cleanUp() }
         _ = try sane.job().run(ScanRequest(source: try #require(sane.abilities.sources.first), dpi: 75), to: picture)
-        let s = try pretendNikon(f, """
+        let s = try pretendProgram(f, """
             while [ $# -gt 0 ]; do case "$1" in --output|--infrared) cp -n '\(picture.path)' "$2";; esac; shift; done
             echo 50.0% >&2
             """)
@@ -489,65 +478,23 @@ let hasSane = FileManager.default.isExecutableFile(atPath: Files.sane.appendingP
         #expect(r.driver == "nkscan" && r.light == .film && r.area.y == 42.84 && r.straight && !r.arguments.contains { $0.hasPrefix("/") })
         #expect(FileManager.default.fileExists(atPath: dark.path) && FileManager.default.fileExists(atPath: f.appendingPathComponent("a-infrared.json").path))
         let said = try String(contentsOf: f.appendingPathComponent("said"), encoding: .utf8)
-        #expect(said.contains("info --usb 4001 --state \(f.path)/stillworks-nikon-16385"))
+        #expect(said.contains("info --usb 4001 --state \(f.path)/scanner-4001"))
         #expect(said.contains("--film positive --dpi 4000 --area 0.000,42.840,25.000,37.000 --output"))
         #expect(try FileManager.default.contentsOfDirectory(atPath: f.path).filter { $0.hasSuffix(".part") }.isEmpty)
         #expect(throws: ScanError.notAvailable("infrared without the colours")) {
             try s.job().run(ScanRequest(source: try #require(s.abilities.source(.infrared)), dpi: 1000), to: f.appendingPathComponent("d.tif"))
         }
-        let moved = try pretendNikon(f, "echo 'film-moved: the film was moved since the preview' >&2; exit 1")
+        let moved = try pretendProgram(f, "echo 'film-moved: the film was moved since the preview' >&2; exit 1")
         #expect(throws: ScanError.filmMoved) { try moved.job().run(ScanRequest(source: film, dpi: 400), to: f.appendingPathComponent("e.tif")) }
     }
 
     @Test func nikonIsAskedToStop() throws {
         let f = try folder()
         defer { try? FileManager.default.removeItem(at: f) }
-        let s = try pretendNikon(f, "trap 'touch \"\(f.path)/stopped\"; echo cancelled: x >&2; exit 1' INT\nwhile :; do sleep 0.05; done")
+        let s = try pretendProgram(f, "trap 'touch \"\(f.path)/stopped\"; echo cancelled: x >&2; exit 1' INT\nwhile :; do sleep 0.05; done")
         let job = s.job()
         DispatchQueue.global().asyncAfter(deadline: .now() + 1) { job.cancel() }
         #expect(throws: ScanError.cancelled) { try job.run(ScanRequest(source: s.abilities.sources[0], dpi: 400), to: f.appendingPathComponent("a.tif")) }
-        #expect(FileManager.default.fileExists(atPath: f.appendingPathComponent("stopped").path))
-    }
-
-    /// A small script in place of Python: it notes its arguments, then does what the test wants.
-    private func pretendMinolta(_ folder: URL, _ script: String) throws -> FilmScanner {
-        let python = folder.appendingPathComponent("stillworks-python"), program = folder.appendingPathComponent("program.py")
-        try ("#!/bin/bash\necho \"$@\" >> '\(folder.path)/said'\n"
-            + "if [ \"$4\" = info ]; then printf 'resolutions 675,2700\\nwidth 25.06\\nheight 248.52\\n'; exit 0; fi\n" + script).write(to: python, atomically: true, encoding: .utf8)
-        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: python.path)
-        try Data().write(to: program)
-        let known = KnownScanner(vendor: 0x132b, product: 0x0012, names: ["5400 II"], driver: Minolta.driver, level: .limited, reason: .none, film: true)
-        let minolta = try #require(try Minolta(known, python: python, program: program, home: folder.appendingPathComponent("home")))
-        return FilmScanner(known: known, minolta: minolta, abilities: try minolta.abilities())
-    }
-
-    @Test func minoltaBringsColourAndInfraredTogether() throws {
-        let f = try folder(), picture = f.appendingPathComponent("sample.tif")
-        defer { try? FileManager.default.removeItem(at: f) }
-        let sane = try FilmScanner.pretend()
-        defer { sane.cleanUp() }
-        _ = try sane.job().run(ScanRequest(source: try #require(sane.abilities.sources.first), dpi: 75), to: picture)
-        let s = try pretendMinolta(f, """
-            echo 50.0% >&2
-            while [ $# -gt 0 ]; do case "$1" in --output|--infrared) cp '\(picture.path)' "$2";; esac; shift; done
-            """)
-        let film = try #require(s.abilities.source(.film)), file = f.appendingPathComponent("a.tif"), dark = f.appendingPathComponent("a-infrared.tif")
-        let r = try s.job().run(ScanRequest(source: film, dpi: 2700, area: Area(x: 0.5, y: 43, width: 24, height: 36), infrared: dark, film: .blackWhite), to: file)
-        #expect(r.driver == "dimage5400" && r.light == .film && FileManager.default.fileExists(atPath: dark.path))
-        let said = try String(contentsOf: f.appendingPathComponent("said"), encoding: .utf8)
-        #expect(said.contains("program.py scan --usb 0012 --film mono --dpi 2700 --area 0.500,43.000,24.000,36.000 --output"))
-        #expect(try FileManager.default.contentsOfDirectory(atPath: f.path).filter { $0.hasSuffix(".part") }.isEmpty)
-        #expect(throws: ScanError.notAvailable("infrared without the colours")) {
-            try s.job().run(ScanRequest(source: try #require(s.abilities.source(.infrared)), dpi: 675), to: f.appendingPathComponent("b.tif"))
-        }
-    }
-
-    @Test func minoltaIsAskedToStop() throws {
-        let f = try folder()
-        defer { try? FileManager.default.removeItem(at: f) }
-        let s = try pretendMinolta(f, "trap 'touch \"\(f.path)/stopped\"; echo \"cancelled: stopped\" >&2; exit 1' INT\nwhile :; do sleep 0.05; done"), job = s.job()
-        DispatchQueue.global().asyncAfter(deadline: .now() + 1) { job.cancel() }
-        #expect(throws: ScanError.cancelled) { try job.run(ScanRequest(source: s.abilities.sources[0], dpi: 675), to: f.appendingPathComponent("a.tif")) }
         #expect(FileManager.default.fileExists(atPath: f.appendingPathComponent("stopped").path))
     }
 
