@@ -9,6 +9,7 @@ enum Files {
     }
 
     static var plenka: URL { sane.deletingLastPathComponent().appendingPathComponent("plenka/plenka") }
+    static var nikon: URL { sane.deletingLastPathComponent().appendingPathComponent("nikon/stillworks-nikon") }
     static var minolta: URL { sane.deletingLastPathComponent().appendingPathComponent("minolta/stillworks-minolta.py") }
     static var python: URL {
         #if arch(arm64)

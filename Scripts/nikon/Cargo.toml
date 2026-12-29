@@ -1,0 +1,13 @@
+[package]
+name = "stillworks-nikon"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+
+# build_nikon.sh puts nkscan beside this folder
+[dependencies]
+nkscan = { path = "../nkscan" }
+pollster = "1"
+
+[profile.release]
+strip = true

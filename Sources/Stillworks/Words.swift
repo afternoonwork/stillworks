@@ -92,6 +92,7 @@ private func scanExplanation(_ e: ScanError) -> Explanation {
     case .needsFirmware: Explanation("This scanner cannot be used yet", "It needs a firmware file from its maker, and Stillworks cannot load one.")
     case .needsMakerDriver(let name): Explanation("The driver for \(name) is missing", "Install the ICA scanner driver from the maker’s website, then plug the scanner in again.")
     case .noFilm: Explanation("There is no film in the scanner", "Put it in, then try again.")
+    case .filmMoved: Explanation("The film was moved since the preview", "Make a new preview.")
     case .tooLarge: Explanation("This scan would be larger than 4 GB", "Choose a lower resolution or a smaller frame.")
     case .nothingUsable: Explanation("This scanner cannot be used", "It answers, but its driver offers no way of scanning that Stillworks understands.")
     case .notAvailable("film"): Explanation("This scanner cannot scan film", "It has no light for film.")

@@ -11,6 +11,7 @@ public enum ScanError: Error, Equatable, CustomStringConvertible {
     case needsFirmware
     case needsMakerDriver(String)
     case noFilm
+    case filmMoved
     case tooLarge
     case nothingUsable
     case notAvailable(String)
@@ -49,6 +50,7 @@ public enum ScanError: Error, Equatable, CustomStringConvertible {
         case .needsFirmware: "This scanner needs a firmware file from its maker."
         case .needsMakerDriver(let name): "\(name) needs its maker's driver. Install the ICA scanner driver from the maker's website, then plug the scanner in again."
         case .noFilm: "There is no film in the scanner. Put it in, then try again."
+        case .filmMoved: "The film was moved since the preview. Make a new preview."
         case .tooLarge: "This scan would be larger than 4 GB. Choose a lower resolution or a smaller area."
         case .nothingUsable: "The scanner answers, but its driver offers no way of scanning that Stillworks understands."
         case .notAvailable(let what): "This scanner does not offer \(what)."

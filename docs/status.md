@@ -35,14 +35,16 @@
 - Film must run along the long side of the glass. Bare film finds its frames only with its sprocket holes at the sides.
 - Panoramas of 65 mm are drawn from data sheets only and never tested.
 
-- Film scanners see one picture at a time. Their film view shows a flat picture on its side; the picture view shows it upright.
+- Nikon LS-40, LS-50, LS-5000: a preview shows each picture of a strip on its own, so it takes some seconds for each. It is not focused, the scans are. Film for which nkscan needs to know the format (medium format, half frames) is not asked for. A whole strip above about 2000 dpi in one file is refused.
+- Film scanners other than Nikon's see one picture at a time. Their film view shows a flat picture on its side; the picture view shows it upright.
 - A driver that cannot switch its brightness curve off stretches a negative evenly, which the colour balance takes back. Slides from such a driver would be too light. The file `ScanRecord` says which it was (`straight`).
 
 ## Not tested
 - The Epsons that need Epson's own driver (17 models, see `README.md`): whether macOS and Epson's driver do what their descriptions say. Infrared and 8x10 on a real V700, V750, V800 or V850. Real sheet film.
 - The V600 through plenka: only plenka's simulated scanner and a stand-in program were used. Slides, 1600 and 6400 dpi were not tried on a real one by plenka's author either. Whether macOS lets go of the scanner after Epson's driver scanned a print.
+- Nikon's film scanners through nkscan: only a pretend LS-50 made from recordings, a stand-in program and drawn film were used. nkscan's authors report tests on real ones: LS-50 with all holders, LS-40 and LS-5000 with some. Our own program has never met one. Not tried either: whether the start-up exposure is right, and whether looking for the pictures works when SANE's driver was used in between.
 - The Minolta 5400 and 5400 II through dimage5400: only a pretend scanner of ours and a stand-in program were used. The driver's own tests were not run here. Whether the holder comes in as the app expects, the levels with longer exposures, and the Apple silicon Python on such a Mac are open.
-- Film scanners: only a drawn picture was used.
+- Other film scanners: only a drawn picture was used.
 - Any other scanner, so also none without a film light. A real scanner on Apple silicon. The words of the drivers other than pixma.
 - Unplugging during a scan.
 - The waiting for a scanner that was just switched on.
