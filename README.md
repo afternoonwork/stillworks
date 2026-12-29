@@ -1,43 +1,58 @@
-# Stillworks
+<p align="center"><img src="docs/images/icon.png" width="112" alt=""></p>
+<h1 align="center">Stillworks</h1>
+<p align="center">A free Mac app that brings old film scanners back to work.</p>
+<p align="center">
+<a href="https://github.com/afternoonwork/stillworks/releases/latest"><b>Download</b></a> ·
+<a href="https://afternoonwork.github.io/stillworks/">User guide</a> ·
+<a href="https://afternoonwork.github.io/stillworks/scanners">Scanners</a> ·
+<a href="https://afternoonwork.github.io/stillworks/de/">Deutsch</a>
+</p>
 
-A Mac app that brings old film scanners back to work: it finds the scanner, scans 35mm, medium format and sheet film, and turns negatives into finished pictures. It also scans prints from the glass, with scanners that have no light for film too.
+![Stillworks with a scanned colour negative: a village by a lake](docs/images/en/picture.jpg)
 
-**State:** in development, nothing to download yet. The app runs from the preview to finished pictures and was used with one real scanner. What is tested and what is not: `docs/dev/status.md`. Our targets for speed, usability and compliance: `docs/dev/quality.md`.
+Many good film scanners stopped working because their maker stopped updating the software. Stillworks brings its own drivers, finds the pictures on your film and turns negatives into finished pictures.
 
-## Build
+- **35mm, medium format, sheet film, slides and prints.** Colour and black and white.
+- **Colours without film profiles.** They come from the clear film between your pictures.
+- **Removes dust and scratches** with infrared light, if the scanner has it.
+- **Raw scans are never changed.** Export JPEG, 16-bit TIFF, or the raw scan for other film apps.
+- **Private and free.** No account, no tracking, no trial. The app never uses the internet.
+- English and German. macOS 14 or newer, Intel and Apple silicon.
 
-Needs macOS 14 or newer and Apple's command line tools. Xcode is not needed.
+| ![Preview: every picture has its frame](docs/images/en/preview.jpg) | ![Dust removal: before and after](docs/images/dust.jpg) |
+| --- | --- |
+| Preview: every picture has its frame | Dust removal: before and after |
+
+## Scanners
+
+Canon CanoScan, Epson Perfection and Expression, Nikon Coolscan, Minolta DiMAGE Scan, Plustek OpticFilm, Reflecta and others: **[the full list](https://afternoonwork.github.io/stillworks/scanners)**.
+
+- **Tested:** somebody has scanned with this model and Stillworks. So far: Canon CanoScan 8800F.
+- **Supported:** Stillworks has a driver for this model.
+
+Yours is supported? [Tell us how it went](https://github.com/afternoonwork/stillworks/issues/new?template=scanner.yml), and it moves to Tested.
+
+## Install
+
+1. Download the `.dmg` from the [latest release](https://github.com/afternoonwork/stillworks/releases/latest), open it and drag Stillworks to Applications.
+2. Open Stillworks. macOS stops it, because it has no paid signature from Apple. Click **Done**.
+3. Go to **System Settings › Privacy & Security**, scroll down and click **Open Anyway**. You need to do this once for each version.
+
+Then: [your first roll, step by step](https://afternoonwork.github.io/stillworks/first-roll).
+
+## Build it yourself
+
+You need Apple's command line tools and, for SANE, `brew install autoconf automake libtool autoconf-archive`.
 
 ```
-Scripts/build_sane.sh      # once: builds the scanner drivers for Intel and Apple silicon
-Scripts/build_plenka.sh    # once: builds the film driver for the Epson V600
-Scripts/build_film.sh      # once: builds the driver for film scanners of Nikon and Minolta
-swift test -c release -Xswiftc -enable-testing      # no scanner needed, uses SANE's pretend scanner
-Scripts/build_app.sh       # dist/Stillworks.app for both processors
+Scripts/build_sane.sh && Scripts/build_plenka.sh && Scripts/build_film.sh    # the drivers, once
+Scripts/build_app.sh                                                         # dist/Stillworks.app
 ```
 
-## Languages
+More in [CONTRIBUTING.md](CONTRIBUTING.md). Why things are as they are: [docs/dev](docs/dev/decisions.md).
 
-English and German. The translations are in [`Localization`](Localization/README.md).
+## Licence and thanks
 
-## Which scanners
+Stillworks is free software under the [GNU General Public License 3 or later](LICENSE).
 
-The list is `Sources/ScanKit/Resources/scanners.json`, made from the data of SANE by `Scripts/make_scanner_list.py`. "tested" and "confirmed" come only from `Scripts/confirmed.json`, never from a guess. Tested so far: Canon CanoScan 8800F.
-
-These Epsons are not in SANE: Perfection 2480, 2580, 3170, 3490, 3590, 4180, 4490, V100, V200, V300, V330, V350, V370, V500, V550, V600 and the film scanner F-3200. Stillworks uses them through Epson's own ICA scanner driver for macOS, which must be installed. Without dust removal, because that driver offers no infrared picture. Not tried with a real scanner yet.
-
-The V600 scans film through the open program [plenka](https://github.com/mathgl67/plenka) instead, with dust removal and on Apple silicon without Rosetta. Epson's driver must still be installed, because plenka needs a file from it that we may not give away. Prints on the V600 go through Epson's driver. plenka's author calls the V600 experimental; Stillworks has not been tried with one.
-
-Nikon's LS-40 (Coolscan IV), LS-50 (Coolscan V) and LS-5000 scan through the open library [nkscan](https://github.com/activexray/nkscan), with all pictures of a strip and dust removal. SANE's driver takes over for the LS-40 and LS-50 if that fails. nkscan's authors have used it with these scanners; Stillworks has not been tried with one.
-
-The Minolta DiMAGE Scan Elite 5400 and 5400 II scan with our version of the open driver [dimage5400](https://github.com/verysimples/dimage5400), with all pictures of the holder and dust removal. Switch the scanner on and connect it without the film holder: it measures its light first. SANE's driver takes over for the older 5400 if that fails. The driver's author has used it with one of each; Stillworks has not been tried with either.
-
-Slide scanners from Pacific Image and Reflecta share USB numbers: PowerSlide 3650 and 5000 are the DigitDia 4000 and 6000. Stillworks scans one slide at a time and does not move the magazine. Not tried with a real scanner yet.
-
-Epson's ICA driver 5.8.23 is made for Intel processors. A Mac with Apple silicon needs Rosetta for it, and Apple ends Rosetta for such programs with macOS 28. Only the V550 has a newer driver from Epson for both processors: it comes with Epson Scan 2.
-
-## Licence
-
-Stillworks is free software under the [GNU General Public License 3 or later](LICENSE). The scanner drivers and other parts keep their own licences, see [THIRD-PARTY.md](THIRD-PARTY.md).
-
-Changes, translations and reports are welcome: [CONTRIBUTING.md](CONTRIBUTING.md).
+It stands on the work of others: [SANE](http://www.sane-project.org) drives most scanners, [plenka](https://github.com/mathgl67/plenka) the film side of the Epson V600, [nkscan](https://github.com/activexray/nkscan) the Nikon Coolscans, and our Minolta driver follows [dimage5400](https://github.com/verysimples/dimage5400). Versions and licences: [THIRD-PARTY.md](THIRD-PARTY.md).

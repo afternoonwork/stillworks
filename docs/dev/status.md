@@ -51,7 +51,7 @@
 - A real VoiceOver user, and somebody who works with the keys only.
 
 ## If you take this over
-- **Reports come first.** Each good one goes into `Scripts/confirmed.json` as `"vendor:product": {"level": "confirmed"}`. Then `python3 -I Scripts/make_scanner_list.py <unpacked sane-backends folder>` makes the list anew. Nothing else may call a scanner tested.
+- **Reports come first.** Each good one goes into `Scripts/confirmed.json` as `"vendor:product": {"level": "confirmed"}`. Then `python3 -I Scripts/make_scanner_list.py <unpacked sane-backends folder>` makes the list anew, and `python3 -I Scripts/make_scanner_page.py` the scanner pages of the guide. Nothing else may call a scanner tested.
 - **A new release:** `git tag v0.9.1`, push the tag, look at the draft on GitHub, press Publish. `Scripts/build_release.sh 0.9.1` does the same on any Mac.
 - **A new SANE:** when 1.5 is out, take it instead of the fixed commit in `Scripts/build_sane.sh`, and see whether the two patches are still needed. Build, run the tests, make the scanner list anew, and scan with a real 8800F.
 - **Rosetta ends with macOS 28.** From then on the Epsons that need Epson's own driver do not work on Apple silicon, except the V550 and the film side of the V600. The ways out are in `decisions.md`.

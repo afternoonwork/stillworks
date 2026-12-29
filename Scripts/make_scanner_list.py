@@ -60,7 +60,7 @@ def clean(e):
     name = e["model"]
     for maker in (e["maker"], "Reflecta"):
         name = re.sub(rf"^{re.escape(maker)}\s+", "", name, flags=re.I)
-    return re.sub(r"\bPHOTO\b", "Photo", name)
+    return re.sub(r"\bPHOTO\b", "Photo", name).replace("Coolspan", "Coolscan")
 
 
 def main(source):
