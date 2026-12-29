@@ -11,6 +11,7 @@ DRIVERS = ["pixma", "genesys", "epson2", "epson", "plustek", "avision", "coolsca
 # Epson flatbeds with a film light and the film scanner F-3200: SANE cannot drive them, Epson's own driver for macOS lists them with a film light. Never tried, so 'limited'
 MAKER = {(0x04B8, p) for p in (0x0116, 0x0118, 0x0119, 0x0121, 0x0122, 0x012D, 0x012E, 0x012F, 0x0130, 0x0131, 0x013A, 0x013B, 0x0142, 0x014A, 0x080A)}
 PLENKA = (0x04B8, 0x013A)  # V600: its film goes through the open program plenka, see Plenka.swift
+DIMAGE = {(0x0686, 0x400E), (0x132B, 0x0012)}  # Minolta Elite 5400 and 5400 II, through the open driver dimage5400, see Minolta.swift
 NOT_OPENED = {"PowerSlide 4000", "CrystalScan 7250"}  # pieusb opens only models whose own number is in its settings, and these are missing there
 LEVEL = {"complete": "expected", "good": "expected", "basic": "limited", "minimal": "limited"}
 GLASS = re.compile(r"DS-16\d\d|EW-052|ET-|L3150|XP-2")  # the scanners of epsonds with a glass; all its others only feed sheets, which Stillworks cannot use
@@ -96,6 +97,8 @@ def main(source):
                 "reason": reason, "film": film}
         if (vendor, product) in MAKER:
             item.update(driver="plenka" if (vendor, product) == PLENKA else "imagecapture", level="limited", reason="", film=True)
+        if (vendor, product) in DIMAGE:
+            item.update(driver="dimage5400", level="limited", reason="", film=True)
         seen = confirmed.get(f"{vendor:04x}:{product:04x}")
         if seen:
             assert item["level"] != "unsupported", f"{names} is confirmed, but SANE does not support it"

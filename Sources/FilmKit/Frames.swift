@@ -207,6 +207,9 @@ public struct FilmPreview: Sendable {
     /// Film scanners look at one picture at a time, without a holder around it.
     public var single: Bool { Double(max(raw.width, raw.height)) < 50 * mm }
 
+    /// The same, with the pictures of a strip one below the other and dark bars between them.
+    public var inPieces: Bool { openings.count > 1 && openings.allSatisfy { $0.film - $0.top < 50 } }
+
     /// Light through the thinnest film in view: clear film if some shows, otherwise the darkest part of the picture, which comes close.
     public func thinnestFilm() throws -> [Float] {
         let light = empty.reduce(0, +) / 3, film = stride(from: 0, to: mean.count, by: 3).filter { mean[$0] > Self.dark * light && mean[$0] < Self.film * light }

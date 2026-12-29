@@ -332,8 +332,9 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
             }
         }
         defer { watch?.cancel() }
+        let film: ScanRequest.Film = switch roll?.kind { case .slide: .slide; case .blackWhite: .blackWhite; default: .negative }
         let record = try await offMain {
-            try job.run(ScanRequest(source: source, dpi: dpi, area: area, infrared: infrared), to: file) { part in
+            try job.run(ScanRequest(source: source, dpi: dpi, area: area, infrared: infrared, film: film), to: file) { part in
                 Task { @MainActor [weak self] in self?.activity?.progress = part }
             }
         }
@@ -403,7 +404,8 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
     /// Light through clear film, or nil if none shows. With one picture in view it is the thinnest film seen so far.
     private nonisolated static func base(_ film: FilmPreview, _ kind: FilmKind, known: [Float]?) -> [Float]? {
         if !kind.isNegative { return film.empty }
-        guard film.single else { return try? film.clearFilm() }
+        if !film.single, let clear = try? film.clearFilm() { return clear }
+        guard film.single || film.inPieces else { return nil }
         return [known, try? film.thinnestFilm()].compactMap(\.self).max { $0[0] < $1[0] }
     }
 
