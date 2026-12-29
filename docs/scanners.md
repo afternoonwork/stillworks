@@ -103,7 +103,7 @@ Some Epson scanners need a file or a program that only Epson is allowed to give 
 
 The driver was made for Intel, so on a Mac with Apple silicon macOS offers to install Rosetta for it. Apple ends Rosetta for programs like this with macOS 28.
 
-Two models are different. The V600 scans film through the open driver plenka, with dust removal and without Rosetta, and only uses Epson’s driver for prints. For the V550, Epson Scan 2 includes a newer driver that doesn’t need Rosetta.
+Two models are different. The V600 needs Epson’s driver installed too, but it scans film through the open driver plenka, with dust removal and without Rosetta. Prints go through Epson’s driver. For the V550, Epson Scan 2 includes a newer driver that doesn’t need Rosetta.
 
 ## Not supported
 
