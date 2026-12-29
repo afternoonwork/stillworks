@@ -1,0 +1,11 @@
+title: Stillworks
+description: A free Mac app that brings old film scanners back to work.
+url: https://afternoonwork.github.io
+baseurl: /stillworks
+plugins: [jekyll-relative-links, jekyll-optional-front-matter, jekyll-seo-tag, jekyll-sitemap]
+exclude: [dev]
+defaults:
+  - scope: {path: ""}
+    values: {layout: default, lang: en, image: /images/preview-card.jpg}
+  - scope: {path: de}
+    values: {lang: de}

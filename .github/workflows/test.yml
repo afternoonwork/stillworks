@@ -25,3 +25,4 @@ jobs:
       - run: vendor/sane/scanimage --version
       - run: swift test -c release -Xswiftc -enable-testing  # picture work is many times slower without optimising
       - run: Scripts/check_languages.sh
+      - run: python3 -I Scripts/make_scanner_page.py --check
