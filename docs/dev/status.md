@@ -55,7 +55,7 @@
 - **A new release:** `git tag v0.9.1`, push the tag, look at the draft on GitHub, press Publish. `Scripts/build_release.sh 0.9.1` does the same on any Mac.
 - **A new SANE:** when 1.5 is out, take it instead of the fixed commit in `Scripts/build_sane.sh`, and see whether the two patches are still needed. Build, run the tests, make the scanner list anew, and scan with a real 8800F.
 - **Rosetta ends with macOS 28.** From then on the Epsons that need Epson's own driver do not work on Apple silicon, except the V550 and the film side of the V600. The ways out are in `decisions.md`.
-- **Owners wanted:** Plustek OpticFilm 135 and 135i, PrimeFilm 1800 AFL, Nikon with FireWire or SCSI. See `decisions.md`.
+- **Owners wanted:** Plustek OpticFilm 135 and 135i, PrimeFilm 1800 AFL (an open driver exists, `Pr0fB0ff/primefilm-1800afl`, but a mistake may damage the scanner), and Nikon's scanners with FireWire or SCSI. These need somebody who has one and wants to help.
 - **Known gaps:** scans with 8 bits and odd resolutions, dust removal with Reflecta, choosing another frame with the Dual IV, and measuring uneven light without film.
 
 ## To consider, not decided
