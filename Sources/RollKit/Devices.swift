@@ -24,7 +24,8 @@ extension ScanJob: ScanTask {}
 
 /// Plays back a scan of the whole film area, or of the glass, as if it were a scanner, for tests and for work on the app without one.
 public struct RecordedScanner: ScanDevice {
-    public let name = "Recording", level = Level.limited, abilities: Abilities
+    public var name = "Recording"
+    public let level = Level.limited, abilities: Abilities
     let film: RawScan?, infrared: RawScan?, glass: RawScan?, wideFilm: RawScan?, dpi: Double, seconds: Double
 
     public init(film: RawScan? = nil, infrared: RawScan? = nil, glass: RawScan? = nil, wideFilm: RawScan? = nil, dpi: Double, seconds: Double = 0, together: Bool = false) {

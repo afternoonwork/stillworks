@@ -1,4 +1,5 @@
 import RollKit
+import ScanKit
 import SwiftUI
 
 struct Menus: Commands {
@@ -23,6 +24,9 @@ struct Menus: Commands {
             Divider()
         }
         CommandGroup(replacing: .help) {
+            Button("User Guide") { NSWorkspace.shared.open(Web.guide) }
+            Button("Report a Scanner…") { NSWorkspace.shared.open(Web.report(USB.scanners().first)) }
+            Divider()
             Button("Licences") { if let folder = Bundle.main.resourceURL { NSWorkspace.shared.open(folder.appendingPathComponent("Licences")) } }
         }
         CommandMenu("Scan") {

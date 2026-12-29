@@ -1,0 +1,52 @@
+name: My scanner works / does not work
+description: Two minutes that help everybody with the same scanner. English or German.
+title: "Scanner: "
+labels: [scanner]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you! **Help › Report a Scanner…** in the app fills in the first two fields.
+        This page is public. Please leave out serial numbers and scans that show people.
+  - type: input
+    id: scanner
+    attributes:
+      label: Scanner
+      placeholder: Nikon Coolscan V ED
+    validations:
+      required: true
+  - type: textarea
+    id: system
+    attributes:
+      label: Technical details
+      description: From the app. By hand, the versions of Stillworks and macOS are enough.
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: How did it go?
+      options:
+        - Everything I tried works
+        - Some of it works
+        - It does not work
+        - Stillworks does not find the scanner
+    validations:
+      required: true
+  - type: checkboxes
+    id: tried
+    attributes:
+      label: What worked?
+      options:
+        - label: Preview
+        - label: Scan of colour negatives
+        - label: Scan of slides
+        - label: Scan of black and white film
+        - label: Dust removal
+        - label: Scan of a print from the glass
+        - label: Stopping a scan, then scanning again
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else?
+      description: What happened, and the exact words of an error message. Resolution and kind of film help too.

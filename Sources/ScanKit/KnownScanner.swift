@@ -1,6 +1,6 @@
 import Foundation
 
-/// How sure we are that a scanner works. Shown to the user as it is.
+/// How sure we are that a scanner works. In public the first two are "Tested", the next two "Supported", see docs/dev/decisions.md.
 public enum Level: String, Codable, Sendable, Comparable {
     case tested       // by us, on the real scanner
     case confirmed    // by a user
