@@ -10,7 +10,7 @@ Film scanning app for the Mac, for people with old scanners. The maintainer owns
 - Nothing measured on the 8800F may be a fixed number in the code.
 - Raw scans are never changed or overwritten.
 - Never use `scanimage -L`: it starts all drivers. `-d <driver>` starts only one.
-- Texts are plain and short; English and German.
+- Texts are plain and short. The app is in English and German, the user guide in English only.
 - `swift test -c release -Xswiftc -enable-testing` before each commit. Work on branches with draft pull requests, never push to `main`.
 - This repository is public: no names, mail addresses or serial numbers, no raw scans, no pictures that show people. Scans stay in `scans/`, which git ignores.
 - Why things are as they are: `docs/dev/decisions.md`. Where the project stands: `docs/dev/status.md`. The rest of `docs/` is the user guide.

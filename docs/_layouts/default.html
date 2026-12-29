@@ -1,13 +1,10 @@
 <!doctype html>
-{% assign german = false %}{% if page.lang == 'de' %}{% assign german = true %}{% endif %}
 {% assign file = page.path | split: '/' | last | replace: '.md', '.html' | replace: 'index.html', '' %}
 <html lang="{{ page.lang }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 {% seo %}
-<link rel="alternate" hreflang="en" href="{{ '/' | absolute_url }}{{ file }}">
-<link rel="alternate" hreflang="de" href="{{ '/de/' | absolute_url }}{{ file }}">
 <link rel="icon" href="{{ '/images/icon.png' | relative_url }}">
 <style>
 :root { --text: #1c1c1e; --soft: #5f6368; --line: #d9d9de; --paper: #fff; --panel: #f4f4f6; --accent: #0b6677; color-scheme: light dark }
@@ -40,16 +37,15 @@ footer { border-top: 1px solid var(--line); margin-top: 3rem; color: var(--soft)
 </style>
 </head>
 <body>
-<header><nav aria-label="{% if german %}Seiten{% else %}Pages{% endif %}">
-{% if german %}{% assign home = '/de/' | relative_url %}{% assign pages = 'first-roll.html,Dein erster Film|film-and-prints.html,Dias und mehr|scanners.html,Scanner|trouble.html,Hilfe|your-scanner.html,Mitmachen' | split: '|' %}{% else %}{% assign home = '/' | relative_url %}{% assign pages = 'first-roll.html,Your first roll|film-and-prints.html,Slides and more|scanners.html,Scanners|trouble.html,Trouble|your-scanner.html,Take part' | split: '|' %}{% endif %}
+<header><nav aria-label="Pages">
+{% assign home = '/' | relative_url %}{% assign pages = 'first-roll.html,Your first roll|film-and-prints.html,Slides and more|scanners.html,Scanners|trouble.html,Trouble|your-scanner.html,Take part' | split: '|' %}
 <a class="name" href="{{ home }}"><img src="{{ '/images/icon.png' | relative_url }}" width="26" height="26" alt="" style="margin:0">Stillworks</a>
 {% for p in pages %}{% assign parts = p | split: ',' %}<a href="{{ home }}{{ parts[0] }}"{% if parts[0] == file %} aria-current="page"{% endif %}>{{ parts[1] }}</a>
-{% endfor %}{% if german %}<a class="other" lang="en" hreflang="en" href="{{ '/' | relative_url }}{{ file }}">English</a>{% else %}<a class="other" lang="de" hreflang="de" href="{{ '/de/' | relative_url }}{{ file }}">Deutsch</a>{% endif %}
-<a href="https://github.com/afternoonwork/stillworks">GitHub</a>
+{% endfor %}<a class="other" href="https://github.com/afternoonwork/stillworks">GitHub</a>
 </nav></header>
 <main>
 {{ content }}
 </main>
-<footer>{% if german %}Stillworks ist freie Software unter der GNU General Public License 3 oder neuer. Diese Seite setzt keine Cookies.{% else %}Stillworks is free software under the GNU General Public License 3 or later. This site sets no cookies.{% endif %}</footer>
+<footer>Stillworks is free software under the GNU General Public License 3 or later. This site sets no cookies.</footer>
 </body>
 </html>

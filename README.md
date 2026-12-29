@@ -4,8 +4,7 @@
 <p align="center">
 <a href="https://github.com/afternoonwork/stillworks/releases/latest"><b>Download</b></a> ·
 <a href="https://afternoonwork.github.io/stillworks/">User guide</a> ·
-<a href="https://afternoonwork.github.io/stillworks/scanners">Scanners</a> ·
-<a href="https://afternoonwork.github.io/stillworks/de/">Deutsch</a>
+<a href="https://afternoonwork.github.io/stillworks/scanners">Scanners</a>
 </p>
 
 ![Stillworks with a scanned colour negative: a village by a lake](docs/images/en/picture.jpg)
