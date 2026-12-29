@@ -11,8 +11,7 @@ Needs macOS 14 or newer and Apple's command line tools. Xcode is not needed.
 ```
 Scripts/build_sane.sh      # once: builds the scanner drivers for Intel and Apple silicon
 Scripts/build_plenka.sh    # once: builds the film driver for the Epson V600
-Scripts/build_nikon.sh     # once: builds the driver for Nikon's film scanners
-Scripts/build_minolta.sh   # once: fetches the driver for the Minolta Elite 5400 and 5400 II, and a small Python for it
+Scripts/build_film.sh      # once: builds the driver for film scanners of Nikon and Minolta
 swift test -c release -Xswiftc -enable-testing      # no scanner needed, uses SANE's pretend scanner
 Scripts/build_app.sh       # dist/Stillworks.app for both processors
 ```
@@ -31,7 +30,7 @@ The V600 scans film through the open program [plenka](https://github.com/mathgl6
 
 Nikon's LS-40 (Coolscan IV), LS-50 (Coolscan V) and LS-5000 scan through the open library [nkscan](https://github.com/activexray/nkscan), with all pictures of a strip and dust removal. SANE's driver takes over for the LS-40 and LS-50 if that fails. nkscan's authors have used it with these scanners; Stillworks has not been tried with one.
 
-The Minolta DiMAGE Scan Elite 5400 and 5400 II scan through the open driver [dimage5400](https://github.com/verysimples/dimage5400), with all pictures of the holder and dust removal. Switch the scanner on and connect it without the film holder: it measures its light first. SANE's driver takes over for the older 5400 if that fails. The driver's author has used it with one of each; Stillworks has not been tried with either.
+The Minolta DiMAGE Scan Elite 5400 and 5400 II scan with our version of the open driver [dimage5400](https://github.com/verysimples/dimage5400), with all pictures of the holder and dust removal. Switch the scanner on and connect it without the film holder: it measures its light first. SANE's driver takes over for the older 5400 if that fails. The driver's author has used it with one of each; Stillworks has not been tried with either.
 
 Slide scanners from Pacific Image and Reflecta share USB numbers: PowerSlide 3650 and 5000 are the DigitDia 4000 and 6000. Stillworks scans one slide at a time and does not move the magazine. Not tried with a real scanner yet.
 
@@ -45,6 +44,4 @@ This does not cover SANE. The scanner drivers are SANE, at one fixed state of it
 
 It does not cover plenka 0.5.0 either, which is under the GNU Lesser General Public License 2.1 or later and also runs as a separate program. `Scripts/build_plenka.sh` builds it from its source with one change of ours, `Scripts/plenka-cancel.patch`. The app carries the licences, the script and the change.
 
-Nor does it cover nkscan 0.24.1, under the MIT License or the Apache License 2.0. Our program in `Scripts/nikon` uses it and is under the same licences. `Scripts/build_nikon.sh` builds both, and `Scripts/nkscan-without-nikon.patch` takes out data that belong to Nikon. The app carries the licences of all parts.
-
-Nor does it cover dimage5400, which is under the GNU General Public License 3 or later and runs as a separate program. Our program in `Scripts/minolta` uses it and is under the same licence. `Scripts/build_minolta.sh` puts both together with Python, numpy, pyusb and libusb. The app carries the source and the licences of all parts.
+Nor does it cover our program for film scanners in `Scripts/film`. It is under the GNU General Public License 3 or later and runs as a separate program. Its Minolta part follows [dimage5400](https://github.com/verysimples/dimage5400) by verysimples, under the same licence. Its Nikon part uses nkscan 0.24.1, under the MIT License or the Apache License 2.0. `Scripts/build_film.sh` builds it, and `Scripts/nkscan-without-nikon.patch` takes out data that belong to Nikon. The app carries the licences of all parts.

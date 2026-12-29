@@ -43,7 +43,7 @@
 - The Epsons that need Epson's own driver (17 models, see `README.md`): whether macOS and Epson's driver do what their descriptions say. Infrared and 8x10 on a real V700, V750, V800 or V850. Real sheet film.
 - The V600 through plenka: only plenka's simulated scanner and a stand-in program were used. Slides, 1600 and 6400 dpi were not tried on a real one by plenka's author either. Whether macOS lets go of the scanner after Epson's driver scanned a print.
 - Nikon's film scanners through nkscan: only a pretend LS-50 made from recordings, a stand-in program and drawn film were used. nkscan's authors report tests on real ones: LS-50 with all holders, LS-40 and LS-5000 with some. Our own program has never met one. Not tried either: whether the start-up exposure is right, and whether looking for the pictures works when SANE's driver was used in between.
-- The Minolta 5400 and 5400 II through dimage5400: only a pretend scanner of ours and a stand-in program were used. The driver's own tests were not run here. Whether the holder comes in as the app expects, the levels with longer exposures, and the Apple silicon Python on such a Mac are open.
+- The Minolta 5400 and 5400 II: only a pretend scanner of ours and a stand-in program were used. Whether the holder comes in as the app expects, and the levels with longer exposures, are open.
 - Other film scanners: only a drawn picture was used.
 - Any other scanner, so also none without a film light. A real scanner on Apple silicon. The words of the drivers other than pixma.
 - Unplugging during a scan.

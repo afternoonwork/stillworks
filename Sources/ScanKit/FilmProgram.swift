@@ -1,37 +1,46 @@
 import Foundation
 
-/// Minolta's DiMAGE Scan Elite 5400 and 5400 II through the open driver dimage5400, see Scripts/minolta. It is written in Python, so a small Python comes along.
-/// It scans colour and infrared in one go and lays the slots of the film holder one below the other on one long film area.
-struct Minolta: Sendable {
-    static let driver = "dimage5400"  // its name in scanners.json
+/// Film scanners that our own small program drives, see Scripts/film: Nikon's LS-40, LS-50 and LS-5000 on the open library nkscan, and Minolta's Elite 5400 and
+/// 5400 II after the open driver dimage5400. It scans colour and infrared in one go and lays the pictures of a strip one below the other on one long film area.
+struct FilmProgram: Sendable {
+    static let nikon = "nkscan", minolta = "dimage5400"  // their names in scanners.json
 
     let known: KnownScanner
-    let python: URL, program: URL
-    /// The scanner measures its light only while no holder is in it, so what it measured has to stay when the app ends.
-    let home: URL
+    let program: URL
+    /// What the program has to know the next time, also after the app ended: where the pictures of a Nikon strip lie, and the light that a Minolta measured
+    /// while no holder was in it.
+    let state: URL
     let log: URL
 
-    /// nil if a part is missing.
-    init?(_ known: KnownScanner, python: URL = Files.python, program: URL = Files.minolta, home: URL = Files.support.appendingPathComponent("minolta")) throws {
-        guard FileManager.default.isExecutableFile(atPath: python.path), FileManager.default.fileExists(atPath: program.path) else { return nil }
-        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
-        (self.known, self.python, self.program, self.home) = (known, python, program, home)
-        log = home.appendingPathComponent("log.txt")
+    /// nil if the program is missing.
+    init?(_ known: KnownScanner, program: URL = Files.film, folder: URL = Files.support) throws {
+        guard FileManager.default.isExecutableFile(atPath: program.path) else { return nil }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        (self.known, self.program) = (known, program)
+        state = folder.appendingPathComponent(String(format: "scanner-%04x", known.product))
+        log = state.appendingPathExtension("txt")
     }
 
-    /// SANE's driver, for when dimage5400 does not get along with the older scanner: no infrared.
-    static func fallback(_ known: KnownScanner) -> String? { known.driver == driver && known.product == 0x400e ? "avision" : nil }
+    /// SANE's driver, for when ours does not get along with the scanner: one picture of the film, no infrared. It has never been tried with the LS-5000,
+    /// and does not know the 5400 II.
+    static func fallback(_ known: KnownScanner) -> String? {
+        switch (known.driver, known.product) {
+        case (nikon, 0x4000), (nikon, 0x4001): "coolscan3"
+        case (minolta, 0x400e): "avision"
+        default: nil
+        }
+    }
 
     func process(_ command: String, _ arguments: [String]) -> Process {
         let p = Process()
-        p.executableURL = python
-        p.arguments = ["-I", "-B", program.path, command, "--usb", String(format: "%04x", known.product)] + arguments  // -B: nothing may be written into the app
-        p.environment = ["HOME": home.path, "TMPDIR": NSTemporaryDirectory()]
+        p.executableURL = program
+        p.arguments = [command, "--usb", String(format: "%04x", known.product), "--state", state.path] + arguments
+        p.environment = ["TMPDIR": NSTemporaryDirectory()]
         p.standardInput = FileHandle.nullDevice
         return p
     }
 
-    /// Asks the scanner for its resolutions and film area. Without a holder it measures its light first, which takes a while.
+    /// Asks the scanner for its resolutions and the size of its film area. Without a holder a Minolta measures its light first, which takes a while.
     func abilities() throws -> Abilities {
         let p = process("info", [])
         FileManager.default.createFile(atPath: log.path, contents: nil)
@@ -71,6 +80,7 @@ struct Minolta: Sendable {
         case "busy": return .busy
         case "connection": return .connection
         case "no-film": return .noFilm
+        case "film-moved": return .filmMoved
         case "cancelled": return .cancelled
         case "other" where parts.count == 2: return .other(parts[1])
         default: return .other(String(line))

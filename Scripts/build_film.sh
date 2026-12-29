@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds our small program for Nikon's film scanners (Scripts/nikon, on nkscan 0.24.1) into vendor/nikon, one for Intel and Apple silicon.
-# The Rust compiler goes into a temporary folder and is deleted afterwards. "build_nikon.sh test" also runs the tests of both.
+# The Rust compiler goes into a temporary folder and is deleted afterwards. "build_film.sh test" also runs the tests of both.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 RUST=1.101.0
@@ -30,20 +30,21 @@ patch -p1 < "$ROOT/Scripts/nkscan-without-nikon.patch"
 mkdir "$WORK/nikons"
 mv profiles/*.icc src/scan/boundary/negative_lut.bin "$WORK/nikons/"
 rm -rf scsi_proxy
-cp -R "$ROOT/Scripts/nikon" "$WORK/nikon"
+cp -R "$ROOT/Scripts/film" "$WORK/film"
 if [ "${1:-}" = test ]; then
   # these four ask for exactly the frames that Nikon's table gives; ours differ by some dots
   cargo test --release --locked -q --lib -- --skip a_thin_negative_strip_is_framed_as_nikon_frames_it --skip a_color_negative_strip_is_framed_as_nikon_frames_it \
     --skip an_ls4000_roll_is_framed_as_nikon_frames_it --skip every_120_strip_is_searched_as_nikon_searches_it
-  (cd "$WORK/nikon" && cargo test --release --locked -q)
+  (cd "$WORK/film" && cargo test --release --locked -q)
 fi
-cd "$WORK/nikon"  # each crate is checked against our Cargo.lock
+cd "$WORK/film"  # each crate is checked against our Cargo.lock
 for t in x86_64 aarch64; do cargo build --release --locked -q --target "$t-apple-darwin"; done
 
-OUT="$ROOT/vendor/nikon"; mkdir -p "$OUT/licences"
-lipo -create "$CARGO_TARGET_DIR"/{x86_64,aarch64}-apple-darwin/release/stillworks-nikon -output "$OUT/stillworks-nikon"
-strip -Sx "$OUT/stillworks-nikon"
-codesign --force --sign - "$OUT/stillworks-nikon"
+OUT="$ROOT/vendor/film"; mkdir -p "$OUT/licences"
+lipo -create "$CARGO_TARGET_DIR"/{x86_64,aarch64}-apple-darwin/release/stillworks-film -output "$OUT/stillworks-film"
+strip -Sx "$OUT/stillworks-film"
+codesign --force --sign - "$OUT/stillworks-film"
+cp "$ROOT/Scripts/film/LICENSE" "$OUT/licences/stillworks-film, GNU General Public License 3.txt"
 
 # the licence of every part travels with the program, and nothing of Nikon's does
 cargo metadata --locked --format-version 1 --filter-platform aarch64-apple-darwin > "$WORK/metadata.json"
@@ -60,9 +61,9 @@ while todo:
     if one not in seen:
         seen.add(one)
         todo += edges[one]
-text = "stillworks-nikon consists of these parts, each under the licence named, and of the standard library of Rust (Copyright (c) The Rust Project Contributors, MIT OR Apache-2.0).\n"
+text = "stillworks-film is under the GNU General Public License 3 or later. It contains the following parts, each under the licence named, and of the standard library of Rust (Copyright (c) The Rust Project Contributors, MIT OR Apache-2.0).\n"
 for p in sorted((packages[i] for i in seen), key=lambda p: p["name"]):
-    if p["name"] == "stillworks-nikon":
+    if p["name"] == "stillworks-film":
         continue
     allowed = re.compile(r"MIT|Apache-2\.0|BSD-[23]-Clause|Zlib|Unicode-3\.0|ISC")
     if not p["license"] or not allowed.search(p["license"]):
@@ -73,9 +74,9 @@ for p in sorted((packages[i] for i in seen), key=lambda p: p["name"]):
         print(f"{p['name']} brings no licence text", file=sys.stderr)
     for f in files:
         text += f"\n--- {f.name}\n{f.read_text(errors='replace')}\n"
-(out / "licences/Parts of stillworks-nikon.txt").write_text(text)
+(out / "licences/Parts of stillworks-film.txt").write_text(text)
 
-program = (out / "stillworks-nikon").read_bytes()
+program = (out / "stillworks-film").read_bytes()
 for f in (work / "nikons").iterdir():
     b = f.read_bytes()
     # a run from the middle, away from headers that many profiles share
@@ -85,8 +86,8 @@ for word in (b"nkpf", b"NKLS", b"Nikon Inc"):
     if word in program:
         sys.exit(f"{word} is still in the program")
 PY
-if otool -L "$OUT/stillworks-nikon" | grep '^[[:space:]]' | grep -vE '^[[:space:]]*/(usr/lib|System)/'; then
-  echo "stillworks-nikon links a library outside macOS" >&2; exit 1
+if otool -L "$OUT/stillworks-film" | grep '^[[:space:]]' | grep -vE '^[[:space:]]*/(usr/lib|System)/'; then
+  echo "stillworks-film links a library outside macOS" >&2; exit 1
 fi
-lipo -archs "$OUT/stillworks-nikon"
+lipo -archs "$OUT/stillworks-film"
 rm -rf "$WORK"

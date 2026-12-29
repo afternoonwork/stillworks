@@ -11,8 +11,8 @@ DRIVERS = ["pixma", "genesys", "epson2", "epson", "plustek", "avision", "coolsca
 # Epson flatbeds with a film light and the film scanner F-3200: SANE cannot drive them, Epson's own driver for macOS lists them with a film light. Never tried, so 'limited'
 MAKER = {(0x04B8, p) for p in (0x0116, 0x0118, 0x0119, 0x0121, 0x0122, 0x012D, 0x012E, 0x012F, 0x0130, 0x0131, 0x013A, 0x013B, 0x0142, 0x014A, 0x080A)}
 PLENKA = (0x04B8, 0x013A)  # V600: its film goes through the open program plenka, see Plenka.swift
-NIKON = {(0x04B0, p) for p in (0x4000, 0x4001, 0x4002)}  # LS-40, LS-50, LS-5000: our program on the open library nkscan, see Nikon.swift. SANE's driver stays as the second choice for the first two
-DIMAGE = {(0x0686, 0x400E), (0x132B, 0x0012)}  # Minolta Elite 5400 and 5400 II, through the open driver dimage5400, see Minolta.swift
+NIKON = {(0x04B0, p) for p in (0x4000, 0x4001, 0x4002)}  # LS-40, LS-50, LS-5000: our program on the open library nkscan, see FilmProgram.swift. SANE's driver stays as the second choice for the first two
+DIMAGE = {(0x0686, 0x400E), (0x132B, 0x0012)}  # Minolta Elite 5400 and 5400 II, our program after the open driver dimage5400, see FilmProgram.swift
 NOT_OPENED = {"PowerSlide 4000", "CrystalScan 7250"}  # pieusb opens only models whose own number is in its settings, and these are missing there
 LEVEL = {"complete": "expected", "good": "expected", "basic": "limited", "minimal": "limited"}
 GLASS = re.compile(r"DS-16\d\d|EW-052|ET-|L3150|XP-2")  # the scanners of epsonds with a glass; all its others only feed sheets, which Stillworks cannot use

@@ -1,13 +1,12 @@
 #!/bin/zsh
-# Builds dist/Stillworks.app for Intel and Apple silicon. Needs all drivers in vendor, see build_sane.sh, build_plenka.sh, build_nikon.sh and build_minolta.sh.
+# Builds dist/Stillworks.app for Intel and Apple silicon. Needs all drivers in vendor, see build_sane.sh, build_plenka.sh and build_film.sh.
 set -euo pipefail
 cd "${0:A:h}/.."
 version=${1:-0.1}
 app=dist/Stillworks.app
 [[ -x vendor/sane/scanimage && -d vendor/sane/licences ]] || { echo "Run Scripts/build_sane.sh first."; exit 1 }
 [[ -x vendor/plenka/plenka && -d vendor/plenka/licences ]] || { echo "Run Scripts/build_plenka.sh first."; exit 1 }
-[[ -x vendor/nikon/stillworks-nikon && -d vendor/nikon/licences ]] || { echo "Run Scripts/build_nikon.sh first."; exit 1 }
-[[ -d vendor/minolta/licences && -d vendor/python/licences ]] || { echo "Run Scripts/build_minolta.sh first."; exit 1 }
+[[ -x vendor/film/stillworks-film && -d vendor/film/licences ]] || { echo "Run Scripts/build_film.sh first."; exit 1 }
 
 # The compiler writes the path of the project into the program. A neutral folder keeps the name of whoever builds it out.
 neutral=/private/tmp/stillworks-build
@@ -22,10 +21,9 @@ strip -Sx $app/Contents/MacOS/Stillworks
 cp Sources/ScanKit/Resources/scanners.json $app/Contents/Resources/
 cp -R vendor/sane $app/Contents/Resources/sane
 cp -R vendor/plenka $app/Contents/Resources/plenka
-cp -R vendor/minolta vendor/python $app/Contents/Resources/
-cp Scripts/build_minolta.sh $app/Contents/Resources/minolta/licences/
 cp Scripts/build_plenka.sh Scripts/plenka-cancel.patch $app/Contents/Resources/plenka/licences/
-cp -R vendor/nikon $app/Contents/Resources/nikon
+cp -R vendor/film $app/Contents/Resources/film
+cp Scripts/build_film.sh Scripts/nkscan-without-nikon.patch $app/Contents/Resources/film/licences/
 cp Scripts/build_sane.sh Scripts/*-infrared.patch $app/Contents/Resources/sane/licences/  # how the drivers were built, from which source, and our changes
 [[ -f dist/Stillworks.icns ]] || { swift Scripts/make_icon.swift dist/Stillworks.iconset && iconutil -c icns dist/Stillworks.iconset -o dist/Stillworks.icns }
 cp dist/Stillworks.icns $app/Contents/Resources/
@@ -55,8 +53,7 @@ PLIST
 identity=${SIGN_IDENTITY:--}
 codesign --force --options runtime --sign $identity $app/Contents/Resources/sane/scanimage
 codesign --force --options runtime --sign $identity $app/Contents/Resources/plenka/plenka
-codesign --force --options runtime --sign $identity $app/Contents/Resources/nikon/stillworks-nikon
-find $app/Contents/Resources/python -type f \( -name '*.so' -o -name '*.dylib' -o -name stillworks-python \) -exec codesign --force --options runtime --sign $identity {} + 2>/dev/null
+codesign --force --options runtime --sign $identity $app/Contents/Resources/film/stillworks-film
 codesign --force --options runtime --sign $identity $app
 codesign --verify --strict $app
 if grep -rqa "$HOME" $app; then echo "The app contains the path of your home folder."; exit 1; fi
