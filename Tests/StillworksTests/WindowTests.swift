@@ -1,16 +1,17 @@
 import AppKit
 import FilmKit
 import RollKit
+import ScanKit
 import SwiftUI
 import Testing
 @testable import Stillworks
 
 /// Opens the real window with a recorded or drawn film and goes through its states.
-/// STILLWORKS_SHOTS=<folder> saves a picture of each, STILLWORKS_RECORDING=<scan.tif> uses a real scan of the film area,
+/// STILLWORKS_SHOTS=<folder> saves a picture of each, STILLWORKS_RECORDING=<scan.tif> uses a real scan of the film area, with <scan>-infrared.tif if it is there,
 /// STILLWORKS_SMALL=1 makes the window as small as it can be. Scripts/look.sh does all this, in any language.
 @MainActor @Suite(.serialized) final class WindowTests {
-    static let shots = ProcessInfo.processInfo.environment["STILLWORKS_SHOTS"].map { URL(fileURLWithPath: $0) }
-    static let recorded = ProcessInfo.processInfo.environment["STILLWORKS_RECORDING"] != nil  // places to click on fit only the drawn film
+    nonisolated static let shots = ProcessInfo.processInfo.environment["STILLWORKS_SHOTS"].map { URL(fileURLWithPath: $0) }
+    nonisolated static let recorded = ProcessInfo.processInfo.environment["STILLWORKS_RECORDING"] != nil  // places to click on fit only the drawn film
     let home = FileManager.default.temporaryDirectory.appendingPathComponent("stillworks-\(UUID().uuidString)")
     let desk: Desk, window: NSWindow
 
@@ -27,7 +28,9 @@ import Testing
         let bench: Workbench
         if let path = ProcessInfo.processInfo.environment["STILLWORKS_RECORDING"] {
             let film = try RawScan.read(URL(fileURLWithPath: path))
-            bench = Workbench(device: RecordedScanner(film: film.scan, dpi: film.dpi, seconds: 0.5))
+            let dark = URL(fileURLWithPath: path.replacing(".tif", with: "-infrared.tif"))
+            let infrared = FileManager.default.fileExists(atPath: dark.path) ? try RawScan.read(dark).scan : nil
+            bench = Workbench(device: RecordedScanner(film: film.scan, infrared: infrared, dpi: film.dpi, seconds: 0.5))
         } else { bench = Workbench(device: RecordedScanner(film: Self.drawn(), dpi: 150)) }
         desk = Desk(bench: bench, place: home)
         desk.ask = { _, _ in .cancel }
@@ -70,6 +73,14 @@ import Testing
         guard let folder = Self.shots else { return }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try picture.representation(using: .png, properties: [:])?.write(to: folder.appendingPathComponent(name + ".png"))
+    }
+
+    @Test func aReportSaysWhatHelpsAndNothingElse() throws {
+        let known = try #require(KnownScanner.find(USBNumber(vendor: 0x04a9, product: 0x1901)))
+        let items = try #require(URLComponents(url: Web.report(known), resolvingAgainstBaseURL: false)?.queryItems)
+        #expect(items.map(\.name) == ["template", "system", "title", "scanner"] && items[3].value == "Canon CanoScan 8800F")
+        #expect(items[1].value?.hasSuffix("USB 04a9:1901, driver pixma, tested") == true && items[1].value?.contains(NSUserName()) == false)
+        #expect(Web.report(nil).query?.contains("scanner=") == false)
     }
 
     @Test func fromAnEmptyWindowToFinishedPictures() async throws {
@@ -183,6 +194,39 @@ import Testing
         try await look("44-print-export")
         desk.exporting = false
         try await until { window.attachedSheet == nil }
+    }
+
+    /// The pictures of the user guide: `Scripts/look.sh <folder> en "" <strips.tif>` with a recorded infrared scan beside it.
+    @Test(.enabled(if: shots != nil && recorded)) func forTheGuide() async throws {
+        defer { window.close() }
+        var scanner = try #require(desk.bench.device as? RecordedScanner)
+        scanner.name = "Canon CanoScan 8800F"  // it made the recording
+        let bench = Workbench(device: scanner), desk = Desk(bench: bench, place: home)
+        window.contentViewController = NSHostingController(rootView: MainWindow().environment(desk).environment(bench).tint(.accent))
+        window.setContentSize(NSSize(width: 1280, height: 800))
+        window.appearance = NSAppearance(named: .aqua)
+        try await becomeApp()
+        window.becomeMain()
+        window.becomeKey()  // or its toolbar is grey
+        desk.begin()
+        desk.bench.set(\.dpi, 1200)
+        await desk.bench.preview()
+        let pictures = desk.shown
+        try await until { desk.bench.images.count == pictures.count }
+        desk.selected = pictures[1].id
+        try await look("preview")
+        await desk.scan()
+        #expect(desk.bench.problem == nil && desk.mode == .pictures)
+        for picture in pictures.dropFirst(4) { desk.selected = picture.id; desk.turn(1); desk.turn(1) }  // the second strip lay the other way round
+        desk.selected = pictures[1].id
+        try await until { desk.bench.images.count == pictures.count }
+        try await Task.sleep(for: .seconds(2))
+        try await look("picture")
+        desk.exporting = true
+        try await look("export")
+        desk.exporting = false
+        try await until { window.attachedSheet == nil }
+        if let shots = Self.shots, let folder = desk.bench.folder { try FileManager.default.copyItem(at: folder.url, to: shots.appendingPathComponent("roll")) }
     }
 
     @Test func arrowsAndErrors() async throws {

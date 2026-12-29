@@ -1,0 +1,21 @@
+name: Release
+# A tag like v0.9.0 builds everything and makes a draft. A person looks at it and presses Publish.
+# No free Mac here? Run Scripts/build_release.sh on your own and add the files from dist to the draft.
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # the app's build number counts the commits
+      - run: brew install autoconf automake libtool autoconf-archive
+      - run: Scripts/build_release.sh "${GITHUB_REF_NAME#v}"
+      - run: gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Stillworks ${GITHUB_REF_NAME#v}" --notes-file .github/release-text.md dist/Stillworks-*.dmg dist/*-driver-sources.tar.xz dist/checksums.txt

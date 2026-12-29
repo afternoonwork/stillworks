@@ -32,7 +32,6 @@
 "Plug it in and switch it on." = "Schließe ihn an und schalte ihn ein.";
 "Connecting to %@…" = "Verbinden mit %@ …";
 "Try Again" = "Erneut versuchen";
-"Works with limits" = "Funktioniert mit Einschränkungen";
 
 /* What is happening */
 "Stopping…" = "Wird gestoppt …";
@@ -146,6 +145,8 @@
 "Scan Pictures" = "Bilder scannen";
 "Connect Scanner" = "Scanner verbinden";
 "Licences" = "Lizenzen";
+"User Guide" = "Anleitung";
+"Report a Scanner…" = "Scanner melden …";
 
 /* Errors: what is wrong, then what to do */
 "That did not work" = "Das hat nicht geklappt";

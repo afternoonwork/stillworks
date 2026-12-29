@@ -79,7 +79,7 @@ struct ScannerStatus: View {
         case .connecting(let name):
             HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Connecting to \(name)…") }
         case .ready(let device):
-            status("\(device.name)", device.level == .limited ? "Works with limits" : nil, device.level == .limited ? "exclamationmark.triangle" : "checkmark.circle")
+            status("\(device.name)", nil, "checkmark.circle")
         case .failed(let error):
             VStack(alignment: .leading, spacing: 6) {
                 Label(explanation(error).title, systemImage: "exclamationmark.triangle").fontWeight(.medium).fixedSize(horizontal: false, vertical: true)
