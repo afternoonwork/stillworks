@@ -3,7 +3,7 @@ import ScanKit
 
 /// Pages that open in the browser. The app itself sends nothing.
 enum Web {
-    static var guide: URL { URL(string: "https://afternoonwork.github.io/stillworks/" + (Bundle.main.preferredLocalizations.first == "de" ? "de/" : ""))! }
+    static var guide: URL { URL(string: "https://afternoonwork.github.io/stillworks/")! }
 
     /// The form for reports about a scanner, with what the app knows filled in. Whoever sends it sees all of it first.
     static func report(_ scanner: KnownScanner?) -> URL {

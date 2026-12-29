@@ -7,5 +7,3 @@ exclude: [dev]
 defaults:
   - scope: {path: ""}
     values: {layout: default, lang: en, image: /images/preview-card.jpg}
-  - scope: {path: de}
-    values: {lang: de}
