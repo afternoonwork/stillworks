@@ -38,7 +38,7 @@ footer { border-top: 1px solid var(--line); margin-top: 3rem; color: var(--soft)
 </head>
 <body>
 <header><nav aria-label="Pages">
-{% assign home = '/' | relative_url %}{% assign pages = 'first-roll.html,Your first roll|film-and-prints.html,Slides and more|scanners.html,Scanners|trouble.html,Trouble|your-scanner.html,Take part' | split: '|' %}
+{% assign home = '/' | relative_url %}{% assign pages = 'first-roll.html,Your first roll|film-and-prints.html,Slides and more|scanners.html,Scanners|trouble.html,Troubleshooting|your-scanner.html,Report a scanner' | split: '|' %}
 <a class="name" href="{{ home }}"><img src="{{ '/images/icon.png' | relative_url }}" width="26" height="26" alt="" style="margin:0">Stillworks</a>
 {% for p in pages %}{% assign parts = p | split: ',' %}<a href="{{ home }}{{ parts[0] }}"{% if parts[0] == file %} aria-current="page"{% endif %}>{{ parts[1] }}</a>
 {% endfor %}<a class="other" href="https://github.com/afternoonwork/stillworks">GitHub</a>

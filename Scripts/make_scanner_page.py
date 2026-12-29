@@ -19,34 +19,34 @@ MAGAZINE = {"05e3:0142"}
 TEXT = {
     "file": "docs/scanners.md", "title": "Which scanners work?",
     "about": "Film scanners and flatbeds that work with Stillworks on the Mac: Canon CanoScan, Epson Perfection, Nikon Coolscan, Minolta DiMAGE, Plustek OpticFilm, Reflecta and more.",
-    "intro": """Stillworks brings its own scanner drivers. Most scanners need nothing else.
+    "intro": """Stillworks comes with its own scanner drivers, and most scanners need nothing else. The list uses two words:
 
 - **Tested:** somebody has scanned with this model and Stillworks.
 - **Supported:** Stillworks has a driver for this model.
 
-Yours is supported? [Tell us how it went](your-scanner.md), and it moves to Tested.
+If yours is only Supported so far, [tell us how it went](your-scanner.md) and we can move it to Tested.
 
-**Search this page** with Command-F. If you are not sure which model you have, look at the label below the scanner.""",
+Press Command-F to search for your model. If you’re not sure which one you have, look at the label on the underside of the scanner.""",
     "film": "Scanners for film", "head": "| Scanner | State | Dust removal | Good to know |",
     "level": {"tested": "**Tested**", "confirmed": "**Tested**", "expected": "Supported", "limited": "Supported"}, "yes": "yes", "no": "no",
     "epson": "Needs [Epson’s driver](#epsons-driver).", "v600": "Needs [Epson’s driver](#epsons-driver) to be installed. Film works without Rosetta.", "v550": "Needs [Epson’s driver](#epsons-driver), or Epson Scan 2.",
-    "strip": "Scans all pictures of a strip.", "holder": "Connect it without the film holder: it measures its light first.",
+    "strip": "Scans all pictures of a strip.", "holder": "Connect it without the film holder, because it measures its light first.",
     "magazine": "One slide at a time. The magazine does not move by itself.", "single": "Sees one picture at a time.",
     "epsontext": """## Epson’s driver
 
-Some Epsons need a file or a program that only Epson may give away. Install the **ICA scanner driver** from Epson’s support page for your model, then plug the scanner in again.
+Some Epson scanners need a file or a program that only Epson is allowed to give away. Go to Epson’s support page for your model, install the **ICA scanner driver**, then plug the scanner in again.
 
-- **Apple silicon:** the driver was made for Intel. macOS offers to install Rosetta for it. Apple ends Rosetta for such programs with macOS 28.
-- **V600:** film goes through the open driver plenka, with dust removal and without Rosetta. Prints go through Epson’s driver.
-- **V550:** Epson Scan 2 brings a newer driver that needs no Rosetta.""",
-    "nottitle": "Not supported", "not": "Stillworks never starts these, to protect the scanner.",
-    "reason": {"damage": "With its driver it can overheat and be damaged, SANE’s developers report.", "": "There is no free driver that works with it."},
-    "wantedtitle": "Owners wanted", "wanted": """These could work, but only somebody who has one can find out. [Write to us](https://github.com/afternoonwork/stillworks/issues) if you want to help.
+The driver was made for Intel, so on a Mac with Apple silicon macOS offers to install Rosetta for it. Apple ends Rosetta for programs like this with macOS 28.
+
+Two models are different. The V600 scans film through the open driver plenka, with dust removal and without Rosetta, and only uses Epson’s driver for prints. For the V550, Epson Scan 2 includes a newer driver that doesn’t need Rosetta.""",
+    "nottitle": "Not supported", "not": "Stillworks never starts these scanners, so that it can’t damage them.",
+    "reason": {"damage": "SANE’s developers report that it can overheat and be damaged when used with its driver.", "": "There is no free driver that works with it."},
+    "wantedtitle": "Owners wanted", "wanted": """These scanners might work, but only somebody who has one can find out. If you do and would like to help, [write to us](https://github.com/afternoonwork/stillworks/issues).
 
 - **Plustek OpticFilm 135 and 135i**
-- **PrimeFilm 1800 AFL:** an [open driver](https://github.com/Pr0fB0ff/primefilm-1800afl) exists. A mistake may damage the scanner.
-- **Nikon scanners with FireWire or SCSI:** LS-4000, LS-8000, LS-9000 and older ones.""",
-    "glasstitle": "Scanners for prints", "glass": "These have no light for film. Stillworks scans prints with them, one at a time.",
+- **PrimeFilm 1800 AFL**. There is an [open driver](https://github.com/Pr0fB0ff/primefilm-1800afl) for it, but a mistake may damage the scanner.
+- **Nikon scanners with FireWire or SCSI**, which means the LS-4000, LS-8000, LS-9000 and older ones.""",
+    "glasstitle": "Scanners for prints", "glass": "These scanners have no light for film, but you can scan prints with them, one at a time.",
 }
 
 

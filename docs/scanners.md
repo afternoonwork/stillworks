@@ -7,14 +7,14 @@ description: "Film scanners and flatbeds that work with Stillworks on the Mac: C
 
 <!-- Made by Scripts/make_scanner_page.py. Do not edit. -->
 
-Stillworks brings its own scanner drivers. Most scanners need nothing else.
+Stillworks comes with its own scanner drivers, and most scanners need nothing else. The list uses two words:
 
 - **Tested:** somebody has scanned with this model and Stillworks.
 - **Supported:** Stillworks has a driver for this model.
 
-Yours is supported? [Tell us how it went](your-scanner.md), and it moves to Tested.
+If yours is only Supported so far, [tell us how it went](your-scanner.md) and we can move it to Tested.
 
-**Search this page** with Command-F. If you are not sure which model you have, look at the label below the scanner.
+Press Command-F to search for your model. If you’re not sure which one you have, look at the label on the underside of the scanner.
 
 ## Scanners for film
 
@@ -75,8 +75,8 @@ Yours is supported? [Tell us how it went](your-scanner.md), and it moves to Test
 | Konica Minolta Dimage Scan Dual IV | Supported | no | Sees one picture at a time. |
 | Minolta Dimage Scan Dual II | Supported | no | Sees one picture at a time. |
 | Minolta Dimage Scan Dual III | Supported | no | Sees one picture at a time. |
-| Minolta Dimage Scan Elite 5400 | Supported | yes | Connect it without the film holder: it measures its light first. |
-| Minolta DiMAGE Scan Elite 5400 II, Konica Minolta DiMAGE Scan Elite 5400 2 | Supported | yes | Connect it without the film holder: it measures its light first. |
+| Minolta Dimage Scan Elite 5400 | Supported | yes | Connect it without the film holder, because it measures its light first. |
+| Minolta DiMAGE Scan Elite 5400 II, Konica Minolta DiMAGE Scan Elite 5400 2 | Supported | yes | Connect it without the film holder, because it measures its light first. |
 | Mustek BearPaw 1200 CS, Mustek BearPaw 1200 TA | Supported | no |  |
 | Mustek BearPaw 2400 CS Plus, Mustek BearPaw 2400 TA Plus, Mustek Plug-n-Scan 2400 MT, Mustek Plug-n-Scan 2400 M, Packard Bell Diamond 2450 | Supported | no |  |
 | Mustek BearPaw 2400 TA, Trust 240TH Easy Webscan Gold | Supported | no |  |
@@ -99,33 +99,33 @@ Yours is supported? [Tell us how it went](your-scanner.md), and it moves to Test
 
 ## Epson’s driver
 
-Some Epsons need a file or a program that only Epson may give away. Install the **ICA scanner driver** from Epson’s support page for your model, then plug the scanner in again.
+Some Epson scanners need a file or a program that only Epson is allowed to give away. Go to Epson’s support page for your model, install the **ICA scanner driver**, then plug the scanner in again.
 
-- **Apple silicon:** the driver was made for Intel. macOS offers to install Rosetta for it. Apple ends Rosetta for such programs with macOS 28.
-- **V600:** film goes through the open driver plenka, with dust removal and without Rosetta. Prints go through Epson’s driver.
-- **V550:** Epson Scan 2 brings a newer driver that needs no Rosetta.
+The driver was made for Intel, so on a Mac with Apple silicon macOS offers to install Rosetta for it. Apple ends Rosetta for programs like this with macOS 28.
+
+Two models are different. The V600 scans film through the open driver plenka, with dust removal and without Rosetta, and only uses Epson’s driver for prints. For the V550, Epson Scan 2 includes a newer driver that doesn’t need Rosetta.
 
 ## Not supported
 
-Stillworks never starts these, to protect the scanner.
+Stillworks never starts these scanners, so that it can’t damage them.
 
 - **Canon CanoScan 8000F:** There is no free driver that works with it.
 - **Canon CanoScan 9900F:** There is no free driver that works with it.
-- **Canon CanoScan 4400F:** With its driver it can overheat and be damaged, SANE’s developers report.
+- **Canon CanoScan 4400F:** SANE’s developers report that it can overheat and be damaged when used with its driver.
 - **Microtek FilmScan 35, PIE Primefilm 1800u, Reflecta iScan 1800:** There is no free driver that works with it.
 - **PIE PF3650 Pro3 Film Scanner, Reflecta ProScan 4000:** There is no free driver that works with it.
 
 ## Owners wanted
 
-These could work, but only somebody who has one can find out. [Write to us](https://github.com/afternoonwork/stillworks/issues) if you want to help.
+These scanners might work, but only somebody who has one can find out. If you do and would like to help, [write to us](https://github.com/afternoonwork/stillworks/issues).
 
 - **Plustek OpticFilm 135 and 135i**
-- **PrimeFilm 1800 AFL:** an [open driver](https://github.com/Pr0fB0ff/primefilm-1800afl) exists. A mistake may damage the scanner.
-- **Nikon scanners with FireWire or SCSI:** LS-4000, LS-8000, LS-9000 and older ones.
+- **PrimeFilm 1800 AFL**. There is an [open driver](https://github.com/Pr0fB0ff/primefilm-1800afl) for it, but a mistake may damage the scanner.
+- **Nikon scanners with FireWire or SCSI**, which means the LS-4000, LS-8000, LS-9000 and older ones.
 
 ## Scanners for prints
 
-These have no light for film. Stillworks scans prints with them, one at a time.
+These scanners have no light for film, but you can scan prints with them, one at a time.
 
 **Agfa:** Snapscan Touch
 
