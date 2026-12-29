@@ -59,4 +59,4 @@ The packed app did the same by its own buttons: preview, three pictures at 1200 
 
 Found and fixed: Nikon scanners would have scanned without focusing; Reflecta scanners with 3600 dpi stopped at 3200. This is no proof that these scanners work. Only somebody who owns one can give that.
 
-Still open: Nikon's holders with several pictures (only the first is scanned), and dust removal with Nikon and Reflecta.
+Strips and dust removal with Nikon's LS-40, LS-50 and LS-5000 now go through nkscan. Still open: dust removal with Reflecta.

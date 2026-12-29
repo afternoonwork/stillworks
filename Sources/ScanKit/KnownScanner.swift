@@ -5,7 +5,7 @@ public enum Level: String, Codable, Sendable, Comparable {
     case tested       // by us, on the real scanner
     case confirmed    // by a user
     case expected     // SANE calls it working, nobody has tried it with Stillworks
-    case limited      // SANE calls it basic or minimal, or it needs its maker's driver
+    case limited      // SANE calls it basic or minimal, or another program than SANE drives it
     case unsupported  // never started, see Reason
 
     private var rank: Int { [.tested, .confirmed, .expected, .limited, .unsupported].firstIndex(of: self)! }

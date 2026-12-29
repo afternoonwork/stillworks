@@ -38,6 +38,25 @@ func expect(_ found: FilmPreview.Found, _ x: Double, _ width: Double, _ pictures
         expect(try film.found(), 60, 24, all)
     }
 
+    /// Film scanners look at one picture after the other. Their driver program lays them one below the other with dark bars between them.
+    @Test(arguments: [FilmKind.colour, .blackWhite, .slide], [290.0, 400]) func aStripInPieces(_ kind: FilmKind, dpi: Double) throws {
+        let piece = 37.84, bar = 5.0
+        var film = DrawnFilm(kind, dpi: dpi, width: 25.06, height: 6 * (piece + bar) - bar), all: [(top: Double, height: Double)] = []
+        film.fill(0, 0, 26, 8) { _, _, _ in 0 }
+        for i in 0..<6 {
+            let y = Double(i) * (piece + bar), top = y + [0.9, 0.4, 1.5, 0.9, 0.1, 1.7][i]
+            film.film(0, y, 25.06, piece)
+            film.picture(0.5, top, 24, 36)
+            all.append((top, 36))
+        }
+        let p = film.preview(), base = kind == .slide ? p.empty : try p.thinnestFilm()
+        #expect(p.inPieces && !p.single)
+        #expect(kind == .slide || zip(base, film.clear).allSatisfy { abs($0 / $1 - 1) < 0.05 })
+        let found = p.frames(Roll(kind: kind, empty: p.empty, base: base))
+        #expect(found.format == .small)
+        expect(found, 0.5, 24, all, spare: piece - 36 + 0.4)  // the whole piece
+    }
+
     @Test func bareFilmOnTheGlass() throws {  // without a holder the sprocket holes show and all around is light
         var film = DrawnFilm(.colour, lit: true)
         film.film(60, 40, 35, 155)

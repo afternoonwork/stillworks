@@ -9,6 +9,7 @@ enum Files {
     }
 
     static var plenka: URL { sane.deletingLastPathComponent().appendingPathComponent("plenka/plenka") }
+    static var nikon: URL { sane.deletingLastPathComponent().appendingPathComponent("nikon/stillworks-nikon") }
 
     /// The folder with `scanimage` and the drivers' settings.
     static var sane: URL {

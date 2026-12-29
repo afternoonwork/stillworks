@@ -10,6 +10,8 @@ public enum ScanError: Error, Equatable, CustomStringConvertible {
     case connection
     case needsFirmware
     case needsMakerDriver(String)
+    case noFilm
+    case filmMoved
     case tooLarge
     case nothingUsable
     case notAvailable(String)
@@ -47,13 +49,15 @@ public enum ScanError: Error, Equatable, CustomStringConvertible {
         case .connection: "The connection to the scanner failed. Switch the scanner off and on, check the cable, then try again."
         case .needsFirmware: "This scanner needs a firmware file from its maker."
         case .needsMakerDriver(let name): "\(name) needs its maker's driver. Install the ICA scanner driver from the maker's website, then plug the scanner in again."
+        case .noFilm: "There is no film in the scanner. Put it in, then try again."
+        case .filmMoved: "The film was moved since the preview. Make a new preview."
         case .tooLarge: "This scan would be larger than 4 GB. Choose a lower resolution or a smaller area."
         case .nothingUsable: "The scanner answers, but its driver offers no way of scanning that Stillworks understands."
         case .notAvailable(let what): "This scanner does not offer \(what)."
         case .exists(let name): "\(name) already exists. Nothing was overwritten."
         case .otherScanRunning: "Another scan is already running."
         case .incomplete(let got, let wanted): "The scan is incomplete: \(got) of \(wanted) lines arrived. Try again."
-        case .stalled: "The scanner sent nothing for three minutes, so the scan was stopped. Switch the scanner off and on, then try again."
+        case .stalled: "The scanner sent nothing for several minutes, so the scan was stopped. Switch the scanner off and on, then try again."
         case .cancelled: "Scan cancelled."
         case .cancelFailed: "The scanner did not react to cancelling. Switch it off and on before the next scan."
         case .other(let said): said.isEmpty ? "The scan failed and the scanner gave no reason. Switch it off and on, then try again." : "The scan failed. The driver said: \(said)"

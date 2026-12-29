@@ -179,6 +179,10 @@
 "Quit Image Capture, Preview and the maker’s software, then try again." = "Beende „Digitale Bilder“, „Vorschau“ und die Software des Herstellers und versuche es dann erneut.";
 "The connection to the scanner failed" = "Die Verbindung zum Scanner ist fehlgeschlagen";
 "Check the cable, switch the scanner off and on, then try again." = "Prüfe das Kabel, schalte den Scanner aus und wieder ein und versuche es dann erneut.";
+"There is no film in the scanner" = "Es ist kein Film im Scanner";
+"Put it in, then try again." = "Lege ihn ein und versuche es dann erneut.";
+"The film was moved since the preview" = "Der Film wurde seit der Vorschau bewegt";
+"Make a new preview." = "Mache eine neue Vorschau.";
 "This scanner cannot be used yet" = "Dieser Scanner kann noch nicht verwendet werden";
 "It needs a firmware file from its maker, and Stillworks cannot load one." = "Er benötigt eine Firmware-Datei des Herstellers, die Stillworks nicht laden kann.";
 "This scanner cannot be used" = "Dieser Scanner kann nicht verwendet werden";
@@ -194,7 +198,7 @@
 "The scan is incomplete" = "Der Scan ist unvollständig";
 "Try again." = "Versuche es erneut.";
 "The scanner has stopped answering" = "Der Scanner antwortet nicht mehr";
-"It sent nothing for three minutes, so the scan was stopped. Switch the scanner off and on, then try again." = "Er hat drei Minuten lang keine Daten gesendet, deshalb wurde der Scan gestoppt. Schalte ihn aus und wieder ein und versuche es dann erneut.";
+"It sent nothing for several minutes, so the scan was stopped. Switch the scanner off and on, then try again." = "Er hat mehrere Minuten lang keine Daten gesendet, deshalb wurde der Scan gestoppt. Schalte ihn aus und wieder ein und versuche es dann erneut.";
 "Scan stopped" = "Scan gestoppt";
 "You can scan again at any time." = "Du kannst jederzeit erneut scannen.";
 "The scanner did not stop" = "Der Scanner ließ sich nicht stoppen";

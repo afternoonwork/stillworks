@@ -1,0 +1,123 @@
+Takes out of nkscan 0.24.1 what comes from Nikon's own software and has no licence: the colour profiles and the table that
+turns negatives over before the frames are looked for. build_nikon.sh deletes the files themselves.
+diff --git a/src/scan/boundary/mod.rs b/src/scan/boundary/mod.rs
+index ef03d1a..9e5f80a 100644
+--- a/src/scan/boundary/mod.rs
++++ b/src/scan/boundary/mod.rs
+@@ -13,8 +13,11 @@ pub mod rectangle;
+ use crate::{protocol::decode::Image, scan::profile::Film};
+ use core::Gray;
+ 
+-/// Nikon Scan's inverting lookup for negatives, 256 entries each for red, green and blue
+-static NEGATIVE_LUT: &[u8; 768] = include_bytes!("negative_lut.bin");
++/// Turns a negative over and takes off its orange mask, for the frame detection only.
++/// Stillworks: straight lines in place of the table from Nikon Scan, which came without a licence.
++fn inverted(c: usize, u: u16) -> u32 {
++    (255 - 15 * i32::from(u) / 14 - [0, 32, 41][c]).max(0) as u32
++}
+ 
+ /// LS5000.md3's 8-bit positive (`1008a630`): 255 if the high byte is set, else the low byte
+ pub(crate) fn saturating(u: u16, shift: u32) -> u8 {
+@@ -44,7 +47,7 @@ pub(crate) fn analysis_image(
+     let negative = film.is_negative();
+     let eight = |c: usize, u: u16| -> u32 {
+         if negative {
+-            u32::from(NEGATIVE_LUT[c * 256 + usize::from((u >> shift) & 0xff)])
++            inverted(c, (u >> shift) & 0xff)
+         } else {
+             u32::from(positive(u, shift))
+         }
+diff --git a/src/scan/profile.rs b/src/scan/profile.rs
+index 036ca1a..2b90c2b 100644
+--- a/src/scan/profile.rs
++++ b/src/scan/profile.rs
+@@ -19,7 +19,7 @@
+ //!   encode is composed into the profile's own curves so these take the linear
+ //!   samples a pass produces.
+ 
+-use crate::protocol::{caps::identity::Identity, model::Model};
++use crate::protocol::caps::identity::Identity;
+ 
+ /// Which film a profile characterizes
+ ///
+@@ -71,74 +71,15 @@ impl std::str::FromStr for Film {
+     }
+ }
+ 
+-/// A profile is not quite per model: Nikon shipped one covering the LS-4000 and
+-/// the LS-40, and the LS-50's profiles hold the same measurements as the
+-/// LS-5000's, differing only in the description they carry
+-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+-enum Family {
+-    Ls9000,
+-    Ls8000,
+-    Ls5000,
+-    Ls4000,
+-}
+-
+-impl Family {
+-    fn of(model: Model) -> Self {
+-        match model {
+-            Model::Ls9000 => Self::Ls9000,
+-            Model::Ls8000 => Self::Ls8000,
+-            Model::Ls5000 | Model::Ls50 => Self::Ls5000,
+-            Model::Ls4000 | Model::Ls40 => Self::Ls4000,
+-        }
+-    }
+-}
+-
+-/// What the embedded profiles are and whose they are
+-///
+-/// The bytes are compiled in, so this crate's own license is not the whole
+-/// story for anything built from it. Anything redistributing a binary should
+-/// put this where its user can read it
+-pub const NOTICE: &str = "\
+-The ICC profiles this program tags its scans with are derived from the ICM
+-profiles in the Nikon Scan 4 installer, which carry the notice \"Nikon Inc. &
+-Nikon Corporation 2003\". That notice is retained in each profile.
+-
+-They are not covered by this program's license, and no license to them is
+-granted here. Their tables have been altered (the profile class, and the gamma
+-2.2 encode composed into the curves), so they are not what Nikon shipped and
+-should not be read as Nikon's characterization.";
+-
+-/// Bake the color profiles into our binary
+-macro_rules! profile {
+-    ($name:literal) => {
+-        Some(include_bytes!(concat!("../../profiles/", $name, ".icc")).as_slice())
+-    };
+-}
++/// Stillworks: there are none any more
++pub const NOTICE: &str = "";
+ 
+ /// Nikon's profile for this unit and film, where they made one
+ ///
+ /// `None` for a model Nikon Scan never shipped a profile for, and for the two
+ /// families that have no monochrome negative profile
+-pub fn nikon(identity: &Identity, film: Film) -> Option<&'static [u8]> {
+-    match (Family::of(identity.model()?), film) {
+-        (Family::Ls9000, Film::Positive) => profile!("NKLS9000_P"),
+-        (Family::Ls9000, Film::Negative) => profile!("NKLS9000_N"),
+-        (Family::Ls9000, Film::Kodachrome) => profile!("NKLS9000_K"),
+-        (Family::Ls9000, Film::MonochromeNegative) => profile!("NKLS9000_MN"),
+-
+-        (Family::Ls8000, Film::Positive) => profile!("NKLS8000_P"),
+-        (Family::Ls8000, Film::Negative) => profile!("NKLS8000_N"),
+-        (Family::Ls8000, Film::Kodachrome) => profile!("NKLS8000_K"),
+-        (Family::Ls8000, Film::MonochromeNegative) => None,
+-
+-        (Family::Ls5000, Film::Positive) => profile!("NKLS5000_P"),
+-        (Family::Ls5000, Film::Negative) => profile!("NKLS5000_N"),
+-        (Family::Ls5000, Film::Kodachrome) => profile!("NKLS5000_K"),
+-        (Family::Ls5000, Film::MonochromeNegative) => profile!("NKLS5000_MN"),
+-
+-        (Family::Ls4000, Film::Positive) => profile!("NKLS4000LS40_P"),
+-        (Family::Ls4000, Film::Negative) => profile!("NKLS4000LS40_N"),
+-        (Family::Ls4000, Film::Kodachrome) => profile!("NKLS4000LS40_K"),
+-        (Family::Ls4000, Film::MonochromeNegative) => None,
+-    }
++///
++/// Stillworks: always `None`. The profiles are Nikon's and came without a licence
++pub fn nikon(_: &Identity, _: Film) -> Option<&'static [u8]> {
++    None
+ }

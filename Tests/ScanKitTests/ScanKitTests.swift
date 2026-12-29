@@ -33,6 +33,9 @@ let hasSane = FileManager.default.isExecutableFile(atPath: Files.sane.appendingP
             #expect(find(0x04b8, v)?.driver == MakerScanner.driver && find(0x04b8, v)?.level == .limited && find(0x04b8, v)?.film == true)
         }
         #expect(find(0x04b8, 0x013a)?.driver == Plenka.driver && find(0x04b8, 0x013a)?.level == .limited)  // V600
+        for p in [0x4000, 0x4001, 0x4002] as [UInt16] { #expect(find(0x04b0, p)?.driver == Nikon.driver && find(0x04b0, p)?.level == .limited && find(0x04b0, p)?.film == true) }
+        #expect(find(0x04b0, 0x4000).flatMap(Nikon.fallback) == "coolscan3" && find(0x04b0, 0x4001).flatMap(Nikon.fallback) == "coolscan3")
+        #expect(find(0x04b0, 0x4002).flatMap(Nikon.fallback) == nil)  // SANE's driver was never tried with the LS-5000
         #expect(find(0x04a9, 0x2228)?.reason == .damage)  // 4400F
         let slides = find(0x05e3, 0x0142)  // one number for several slide scanners
         #expect(slides?.driver == "pieusb" && slides?.level == .limited)
@@ -237,6 +240,20 @@ let hasSane = FileManager.default.isExecutableFile(atPath: Files.sane.appendingP
         #expect(Plenka.error("Error: the V600's carriages are not at rest (a scan was interrupted): switch the scanner off and on") == .connection)
     }
 
+    @Test func nikonsWords() throws {
+        let a = try #require(Nikon.abilities("resolutions 100,400,2000,4000\nwidth 25.06\nheight 1708.60\n"))
+        #expect(a.together && a.sources.map(\.light) == [.film, .infrared] && a.source(.film)?.resolutions == [100, 400, 2000, 4000] && a.source(.film)?.height == 1708.6)
+        #expect(Nikon.abilities("width 25.06") == nil)
+        #expect(Nikon.fraction("0.0%\n12.5%\n") == 0.125 && Nikon.fraction("") == nil)
+        #expect(Nikon.error("0.0%\nno-film: No film or holder is loaded\n") == .noFilm)
+        #expect(Nikon.error("film-moved: the film was moved since the preview") == .filmMoved)
+        #expect(Nikon.error("busy: x") == .busy && Nikon.error("connection: x") == .connection && Nikon.error("not-found: x") == .notReady)
+        #expect(Nikon.error("other: a: b") == .other("a: b") && Nikon.error("thread main panicked") == .other("thread main panicked") && Nikon.error("") == .other(""))
+        let film = try #require(a.source(.film))
+        #expect(try Nikon.arguments(ScanRequest(source: film, dpi: 400, film: .slide)) == ["--film", "positive", "--dpi", "400"])
+        #expect(throws: ScanError.self) { try Nikon.arguments(ScanRequest(source: film, dpi: 300)) }
+    }
+
     /// Asks macOS, and finds nothing: such a number does not exist.
     @Test func aMissingMakersDriverIsNamed() async throws {
         let known = KnownScanner(vendor: 0xffff, product: 0xffff, names: ["No scanner"], driver: MakerScanner.driver, level: .limited, reason: .none, film: true)
@@ -367,6 +384,52 @@ let hasSane = FileManager.default.isExecutableFile(atPath: Files.sane.appendingP
         defer { try? FileManager.default.removeItem(at: f) }
         let s = try pretendPlenka(f, "trap 'touch \"\(f.path)/stopped\"; echo cancelled >&2; exit 1' INT\nwhile :; do sleep 0.05; done")
         defer { s.cleanUp() }
+        let job = s.job()
+        DispatchQueue.global().asyncAfter(deadline: .now() + 1) { job.cancel() }
+        #expect(throws: ScanError.cancelled) { try job.run(ScanRequest(source: s.abilities.sources[0], dpi: 400), to: f.appendingPathComponent("a.tif")) }
+        #expect(FileManager.default.fileExists(atPath: f.appendingPathComponent("stopped").path))
+    }
+
+    /// A small script in place of our Nikon program.
+    private func pretendNikon(_ folder: URL, _ script: String) throws -> FilmScanner {
+        let program = folder.appendingPathComponent("stillworks-nikon")
+        try ("#!/bin/bash\necho \"$@\" >> '\(folder.path)/said'\nif [ \"$1\" = info ]; then printf 'resolutions 400,1000,4000\\nwidth 25.06\\nheight 1708.60\\n'; exit 0; fi\n" + script)
+            .write(to: program, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: program.path)
+        let known = KnownScanner(vendor: 0x04b0, product: 0x4001, names: ["LS-50"], driver: Nikon.driver, level: .limited, reason: .none, film: true)
+        let nikon = try #require(Nikon(known, program: program, folder: folder))
+        return FilmScanner(known: known, nikon: nikon, abilities: try nikon.abilities())
+    }
+
+    @Test func nikonBringsColourAndInfraredTogether() throws {
+        let f = try folder(), picture = f.appendingPathComponent("sample.tif")
+        defer { try? FileManager.default.removeItem(at: f) }
+        let sane = try FilmScanner.pretend()
+        defer { sane.cleanUp() }
+        _ = try sane.job().run(ScanRequest(source: try #require(sane.abilities.sources.first), dpi: 75), to: picture)
+        let s = try pretendNikon(f, """
+            while [ $# -gt 0 ]; do case "$1" in --output|--infrared) cp -n '\(picture.path)' "$2";; esac; shift; done
+            echo 50.0% >&2
+            """)
+        let film = try #require(s.abilities.source(.film)), file = f.appendingPathComponent("a.tif"), dark = f.appendingPathComponent("a-infrared.tif")
+        let r = try s.job().run(ScanRequest(source: film, dpi: 4000, area: Area(x: 0, y: 42.84, width: 25, height: 37), infrared: dark, film: .slide), to: file)
+        #expect(r.driver == "nkscan" && r.light == .film && r.area.y == 42.84 && r.straight && !r.arguments.contains { $0.hasPrefix("/") })
+        #expect(FileManager.default.fileExists(atPath: dark.path) && FileManager.default.fileExists(atPath: f.appendingPathComponent("a-infrared.json").path))
+        let said = try String(contentsOf: f.appendingPathComponent("said"), encoding: .utf8)
+        #expect(said.contains("info --usb 4001 --state \(f.path)/stillworks-nikon-16385"))
+        #expect(said.contains("--film positive --dpi 4000 --area 0.000,42.840,25.000,37.000 --output"))
+        #expect(try FileManager.default.contentsOfDirectory(atPath: f.path).filter { $0.hasSuffix(".part") }.isEmpty)
+        #expect(throws: ScanError.notAvailable("infrared without the colours")) {
+            try s.job().run(ScanRequest(source: try #require(s.abilities.source(.infrared)), dpi: 1000), to: f.appendingPathComponent("d.tif"))
+        }
+        let moved = try pretendNikon(f, "echo 'film-moved: the film was moved since the preview' >&2; exit 1")
+        #expect(throws: ScanError.filmMoved) { try moved.job().run(ScanRequest(source: film, dpi: 400), to: f.appendingPathComponent("e.tif")) }
+    }
+
+    @Test func nikonIsAskedToStop() throws {
+        let f = try folder()
+        defer { try? FileManager.default.removeItem(at: f) }
+        let s = try pretendNikon(f, "trap 'touch \"\(f.path)/stopped\"; echo cancelled: x >&2; exit 1' INT\nwhile :; do sleep 0.05; done")
         let job = s.job()
         DispatchQueue.global().asyncAfter(deadline: .now() + 1) { job.cancel() }
         #expect(throws: ScanError.cancelled) { try job.run(ScanRequest(source: s.abilities.sources[0], dpi: 400), to: f.appendingPathComponent("a.tif")) }

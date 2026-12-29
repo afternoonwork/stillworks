@@ -59,7 +59,7 @@ struct Plenka: Sendable {
         let end = a.y + a.height
         a.y = max(a.y, Self.first)
         a.height = end - a.y
-        return ScanRequest(source: request.source, dpi: request.dpi, area: a, infrared: request.infrared)
+        return ScanRequest(source: request.source, dpi: request.dpi, area: a, infrared: request.infrared, film: request.film)
     }
     static let first = 4.6  // mm; plenka itself says 4.51
 
