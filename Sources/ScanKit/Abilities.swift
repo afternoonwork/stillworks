@@ -32,7 +32,7 @@ public struct Abilities: Sendable, Equatable, Codable {
     public func source(_ light: Source.Light) -> Source? { sources.first { $0.light == light } }
 }
 
-/// The words the drivers use. Each rule comes from the driver's source code (SANE 1.4.0), not from a real scanner,
+/// The words the drivers use. Each rule comes from the driver's source code (SANE, see build_sane.sh), not from a real scanner,
 /// except pixma, which was tried on the 8800F.
 enum Words {
     static let filmOnly: Set<String> = ["coolscan2", "coolscan3", "pieusb"]
@@ -51,7 +51,7 @@ enum Words {
     static let wideFilm = ["TPU8x10"]
     static let infraredSource = ["Transparency Adapter Infrared"]
     static let glass = ["Flatbed", "Normal"]
-    static let colour = ["48 bits color", "Color (48 bits)", "Color", "color"]
+    static let colour = ["48 bits color", "Color (48 bits)", "Color", "color", "16bit Color", "12bit Color"]  // the last two for the Dual IV, which has no other
 
     /// Settings that keep the driver from changing brightness or colours.
     static func untouched(_ options: [Option]) -> (arguments: [String], straight: Bool) {
@@ -69,8 +69,10 @@ enum Words {
             set("gamma-value", "1")
             straight = true
         }
-        // Nikon's film scanners focus only when asked, and are blurred otherwise
-        if options["focus-on-centre"]?.values == .flag, options["autofocus"]?.values == .flag { set("focus-on-centre", "yes"); set("autofocus", "yes") }
+        // Nikon's film scanners and Minolta's Dual IV focus only when asked, and are blurred otherwise. Epson's flatbeds have a setting of the same name, but no "focus"
+        if options["autofocus"]?.values == .flag {
+            if options["focus-on-centre"]?.values == .flag { set("focus-on-centre", "yes"); set("autofocus", "yes") } else if options["focus"] != nil { set("autofocus", "yes") }
+        }
         for name in ["negative", "invert", "srgb", "clean-image"] where options[name]?.values == .flag { set(name, "no") }
         return (out, straight)
     }

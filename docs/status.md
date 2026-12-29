@@ -3,6 +3,7 @@
 ## Done
 - Step 0, project. Step 1, scanner layer.
 - Step 2, first real scans, on the 8800F (Intel Mac, macOS 15.8.1): abilities; the whole film area at 300 dpi (19 s); glass at 150 dpi; one 6x6 frame at 600 and 2400 dpi (20 and 90 s) and in infrared at 600 dpi (29 s); cancelling while the lamp warms up and scanning again; killing the app during a scan and scanning again.
+- The newer SANE (2026-12-29) on the 8800F, compared with 1.4.0: same abilities, 8 frames found in each of four previews, clear film and film base within 0.1%, same times; infrared works; a cancelled scan and a normal one after it. The scanners that are new with it (Dual IV, 8200i SE, LiDE 500F) were not tried.
 - Tested with SANE's pretend scanner, on Intel and on GitHub's Apple silicon Macs: scan, never overwrite, cancel, second scan refused, driver error, leftover of a crash.
 
 - Step 3, the film engine (`FilmKit`): openings of the holder, clear film, frames, colours, slides, black and white, medium format, dust, reading and writing.

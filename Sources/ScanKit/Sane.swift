@@ -89,7 +89,7 @@ public struct Sane: Sendable {
                 arguments.append("--mode=\(mode)")
             }
             var now = arguments == pick ? at : try options(arguments)
-            var bits = arguments.contains { $0.contains("48") } ? 16 : 8
+            var bits = arguments.contains { $0.contains("48") || $0.contains("bit Color") } ? 16 : 8
             if let depth = now["depth"], case .numbers(let all) = depth.values, let most = all.filter({ $0 <= 16 }).max(), most > 1 {
                 arguments.append("--depth=\(Int(most))")
                 bits = most > 8 ? 16 : 8
@@ -106,6 +106,8 @@ public struct Sane: Sendable {
         }
         if Words.filmOnly.contains(driver) {
             try add(.film, nil)
+        } else if driver == "avision", start["frame"] != nil || start["autofocus"] != nil {  // Minolta's film scanners; some call their film "Normal"
+            try add(.film, Words.film.first(where: named.contains) ?? named.first)
         } else {
             if let glass = Words.glass.first(where: named.contains) { try add(.glass, glass) } else if named.isEmpty { try add(.glass, nil) }
             if let film = Words.film.first(where: named.contains) {

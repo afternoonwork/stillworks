@@ -37,6 +37,8 @@ let hasSane = FileManager.default.isExecutableFile(atPath: Files.sane.appendingP
         #expect(find(0x04b0, 0x4000).flatMap(Nikon.fallback) == "coolscan3" && find(0x04b0, 0x4001).flatMap(Nikon.fallback) == "coolscan3")
         #expect(find(0x04b0, 0x4002).flatMap(Nikon.fallback) == nil)  // SANE's driver was never tried with the LS-5000
         #expect(find(0x04a9, 0x2228)?.reason == .damage)  // 4400F
+        #expect(find(0x132b, 0x000a)?.driver == "avision" && find(0x132b, 0x000a)?.film == true)  // Dual IV, new after SANE 1.4.0
+        #expect(find(0x07b3, 0x1825)?.level == .limited)  // the second OpticFilm 8200i
         let slides = find(0x05e3, 0x0142)  // one number for several slide scanners
         #expect(slides?.driver == "pieusb" && slides?.level == .limited)
         #expect(slides?.names.contains("PIE PowerSlide 5000") == true && slides?.names.contains { $0.contains("DigitDia 5000") } == false)
@@ -278,6 +280,62 @@ let hasSane = FileManager.default.isExecutableFile(atPath: Files.sane.appendingP
         let film = try #require(a.source(.film))
         #expect(film.arguments == ["--depth=14", "--focus-on-centre=yes", "--autofocus=yes", "--negative=no"])
         #expect(film.bits == 16 && abs(film.height - 37.83) < 0.01)
+    }
+
+    /// Written from the source code of avision, not from a real scanner.
+    @Test func minoltaDualIV() throws {
+        for sources in ["Normal", "Normal|Transparency"] {
+            let a = try ask("avision") { _ in """
+                --source \(sources) [Normal]
+                --mode 12bit Gray|12bit Color [12bit Gray]
+                --resolution 400|800|1200|1600|3200dpi [800]
+                -l 0..24.1mm [0]
+                -t 0..36.1mm [0]
+                -x 0..24.1mm [24.1]
+                -y 0..36.1mm [36.1]
+                --focus -200..200 (in steps of 2) [0]
+                --autofocus[=(yes|no)] [no]
+                --ae[=(yes|no)] [no]
+                --ae-wb[=(yes|no)] [no]
+                --frame 1..6 [1]
+            """ }
+            #expect(a.sources.count == 1)
+            let film = try #require(a.source(.film))
+            #expect(film.arguments == ["--source=\(sources.components(separatedBy: "|").last!)", "--mode=12bit Color", "--autofocus=yes"])  // no automatic exposure: it would take out the orange mask
+            #expect(film.bits == 16 && film.resolutions == [400, 800, 1200, 1600, 3200])
+        }
+    }
+
+    /// The same driver shows a flatbed's missing film settings as inactive.
+    @Test func avisionsFlatbedsKeepTheirGlass() throws {
+        let a = try ask("avision") { _ in """
+            --source Normal [Normal]
+            --mode Gray|Color [Color]
+            --resolution 75..1200dpi [150]
+            -l 0..215.9mm [0]
+            -t 0..297.1mm [0]
+            -x 0..215.9mm [215.9]
+            -y 0..297.1mm [297.1]
+            --autofocus[=(yes|no)] [no] [inactive]
+            --frame 0..0 [0] [inactive]
+        """ }
+        #expect(a.sources.map(\.light) == [.glass])
+    }
+
+    /// Written from the source code of genesys: only 16 bits, and no infrared yet.
+    @Test func plustekWithoutInfrared() throws {
+        let a = try ask("genesys") { _ in """
+            --mode Color|Gray [Gray]
+            --source Transparency Adapter [Transparency Adapter]
+            --depth 16bit [16]
+            --resolution 7200|3600|2400|1800|1440|1200|900|720|600|300|150dpi [300]
+            -l 0..36.58mm [0]
+            -t 0..25mm [0]
+            -x 0..36.58mm [36.58]
+            -y 0..25mm [25]
+        """ }
+        #expect(a.sources.map(\.light) == [.film])
+        #expect(a.source(.film)?.arguments == ["--source=Transparency Adapter", "--mode=Color", "--depth=16"] && a.source(.film)?.straight == true)
     }
 
     @Test func reflectaReachesItsFinestResolution() throws {

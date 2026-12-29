@@ -22,7 +22,7 @@ English and German. The translations are in [`Localization`](Localization/README
 
 ## Which scanners
 
-The list is `Sources/ScanKit/Resources/scanners.json`, made from the data of SANE 1.4.0 by `Scripts/make_scanner_list.py`. "tested" and "confirmed" come only from `Scripts/confirmed.json`, never from a guess. Tested so far: Canon CanoScan 8800F.
+The list is `Sources/ScanKit/Resources/scanners.json`, made from the data of SANE by `Scripts/make_scanner_list.py`. "tested" and "confirmed" come only from `Scripts/confirmed.json`, never from a guess. Tested so far: Canon CanoScan 8800F.
 
 These Epsons are not in SANE: Perfection 2480, 2580, 3170, 3490, 3590, 4180, 4490, V100, V200, V300, V330, V350, V370, V500, V550, V600 and the film scanner F-3200. Stillworks uses them through Epson's own ICA scanner driver for macOS, which must be installed. Without dust removal, because that driver offers no infrared picture. Not tried with a real scanner yet.
 
@@ -38,7 +38,7 @@ Epson's ICA driver 5.8.23 is made for Intel processors. A Mac with Apple silicon
 
 The code of Stillworks can be read here, but it has no open licence yet: all rights reserved. Please do not send code for now; reports are welcome.
 
-This does not cover SANE. The scanner drivers are SANE 1.4.0, under the GNU General Public License version 2 (some parts also allow later versions), run as a separate program. `Scripts/build_sane.sh` fetches their complete source and builds it. `Scripts/8800f-infrared.patch` and `Scripts/epson2-infrared.patch` are our only changes to them and are under the same licence.
+This does not cover SANE. The scanner drivers are SANE, at one fixed state of its main version after 1.4.0 (2026-12-27), under the GNU General Public License version 2 (some parts also allow later versions), run as a separate program. `Scripts/build_sane.sh` fetches their complete source and builds it. `Scripts/8800f-infrared.patch` and `Scripts/epson2-infrared.patch` are our only changes to them and are under the same licence.
 
 It does not cover plenka 0.5.0 either, which is under the GNU Lesser General Public License 2.1 or later and also runs as a separate program. `Scripts/build_plenka.sh` builds it from its source with one change of ours, `Scripts/plenka-cancel.patch`. The app carries the licences, the script and the change.
 
