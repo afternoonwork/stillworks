@@ -33,7 +33,7 @@ struct Menus: Commands {
             Button("Licences") { if let folder = Bundle.main.resourceURL { NSWorkspace.shared.open(folder.appendingPathComponent("Licences")) } }
         }
         CommandMenu("Scan") {
-            Button("Preview") { Task { await bench.preview() } }.keyboardShortcut("r").disabled(!idle || bench.device == nil)
+            Button("Make Preview") { Task { await bench.preview() } }.keyboardShortcut("r").disabled(!idle || bench.device == nil)
             Button("Scan Pictures") { Task { await desk.scan() } }.keyboardShortcut(.return).disabled(!idle || bench.device == nil || bench.toScan.isEmpty)
             Button("Stop") { bench.stop() }.keyboardShortcut(".").disabled(bench.activity == nil)
             Divider()

@@ -27,7 +27,7 @@ A scan can’t be larger than 4 GB. If yours would be, choose a lower resolution
 
 ## Prints
 
-Set the type to **Print**. Put one print face down on the glass, close the lid and click **Preview**. Stillworks finds the edge of the print and puts a frame around it.
+Set the type to **Print**. Put one print face down on the glass, close the lid and click **Make Preview**. Stillworks finds the edge of the print and puts a frame around it.
 
 If a white print lies under a white lid, there may be no visible edge to find. The frame then covers the whole glass, and you can make it smaller yourself.
 

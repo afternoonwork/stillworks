@@ -11,7 +11,7 @@ Stillworks is a free Mac app that gets old film scanners working again. It scans
 
 **[Download Stillworks](https://github.com/afternoonwork/stillworks/releases/latest)** · for macOS 14 or newer, Intel and Apple silicon · [Is my scanner supported?](scanners.md)
 
-Put your film in the holder and press Preview, and Stillworks finds the pictures and draws a frame around each one. You don’t have to choose a film profile, because it works out the colours from the bare film between your pictures. If your scanner has infrared light, Stillworks can also use it to remove dust and scratches.
+Put your film in the holder and press Make Preview, and Stillworks finds the pictures and draws a frame around each one. You don’t have to choose a film profile, because it works out the colours from the bare film between your pictures. If your scanner has infrared light, Stillworks can also use it to remove dust and scratches.
 
 Your corrections never change the raw scan. When you’re happy with a picture, export it as a JPEG or TIFF. You can also export the raw scan and carry on in another film app.
 

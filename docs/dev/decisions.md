@@ -69,3 +69,4 @@
   - `ObservableObject` instead of `@Observable`, which needs macOS 14. More of the window is drawn again with each change.
   - Keys, double clicks and the place of the mouse come from AppKit, because SwiftUI passes them on only since macOS 13 or 14. `NSRegularExpression` replaces Swift's own patterns.
   - The menu has its own "Hide Settings", because Apple's needs macOS 14.
+- **2026-12-30, "Make Preview".** The view and the button for it were both called "Preview" and looked alike. Apple's guidelines ask for nouns for views and verbs for actions. The buttons keep Apple's own style: macOS 15 shows no colour for `borderedProminent` in a toolbar, and a style of our own is not wanted.

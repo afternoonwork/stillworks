@@ -30,7 +30,7 @@ Don’t pull the cable while the scanner is working. Many scanners won’t answe
 
 ## A picture has no frame, or a wrong one
 
-Night pictures and very light ones have no clear edges, so Stillworks can miss them. Drag the frame to where it should be, or add one with **Scan › Add Frame**. If the holder covers part of a picture, move the film a little and click **Preview** again.
+Night pictures and very light ones have no clear edges, so Stillworks can miss them. Drag the frame to where it should be, or add one with **Scan › Add Frame**. If the holder covers part of a picture, move the film a little and click **Make Preview** again.
 
 ## Dust is still there
 

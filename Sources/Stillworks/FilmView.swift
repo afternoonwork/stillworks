@@ -104,8 +104,8 @@ struct FilmView: View {
         switch bench.scanner {
         case .missing: Explanation("No scanner found", "Plug your scanner in and switch it on. Stillworks finds it by itself.")
         case .connecting(let name): Explanation("No preview yet", "Connecting to \(name)…")
-        case .ready where upright: Explanation("No preview yet", "Put the print face down on the glass, close the lid and choose Preview.")
-        case .ready: Explanation("No preview yet", "Put the film into the holder and choose Preview.")
+        case .ready where upright: Explanation("No preview yet", "Put the print face down on the glass, close the lid and choose Make Preview.")
+        case .ready: Explanation("No preview yet", "Put the film into the holder and choose Make Preview.")
         case .failed(let error): explanation(error)
         }
     }

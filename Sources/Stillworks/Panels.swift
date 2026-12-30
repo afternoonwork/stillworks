@@ -50,7 +50,7 @@ struct FilmPanel: View {
                         if strip.base == nil { note("No clear film was found. Stillworks needs it to work out the colours. Pick a gap between two pictures.") }
                         Button("Pick Clear Film") { desk.pointing = .clearFilm }.help("The colours of negatives are worked out from the clear film between the pictures. Pick it yourself if they look wrong.").disabled(roll.kind == .slide || bench.activity != nil)
                     }
-                    if strip.hidden { Section { Label("The holder seems to cover part of a picture. Move the film a little, then choose Preview again.", systemImage: "exclamationmark.triangle") } }
+                    if strip.hidden { Section { Label("The holder seems to cover part of a picture. Move the film a little, then choose Make Preview again.", systemImage: "exclamationmark.triangle") } }
                 }
             }
         }.panel()
