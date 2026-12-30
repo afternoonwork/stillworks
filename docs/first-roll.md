@@ -17,9 +17,9 @@ Use the film holder that came with your scanner, and make sure the film runs alo
 
 Leave a little space between the end of the film and the holder, so that some clear film is visible. Clear film is the bare film between and beside the pictures, which looks orange on colour negatives. Stillworks works out the colours from it.
 
-## 3. Choose the type and press Preview
+## 3. Choose the type and press Make Preview
 
-On the right, set **Type** to Colour negative, Black and white negative, Slide or Print, then click **Preview**. You can’t change the type once the first picture has been scanned.
+On the right, set **Type** to Colour negative, Black and white negative, Slide or Print, then click **Make Preview**. You can’t change the type once the first picture has been scanned.
 
 When the preview is ready, you’ll see your film with a frame around each picture. Some pictures may be upside down, depending on how the film lies in the holder. You can turn them after scanning.
 
@@ -63,7 +63,7 @@ Click **Export…** and choose a file type: JPEG for sharing and printing, or 16
 
 ## 7. The next film
 
-If you have more pictures from the same roll, put them in and click **Preview** again.
+If you have more pictures from the same roll, put them in and click **Make Preview** again.
 
 To start another roll, click **Next Scans**. This deletes the current scans.
 

@@ -25,7 +25,7 @@ struct MainWindow: View {
             .toolbar {
                 ToolbarItem(placement: .navigation) {
                     Button("Next Scans") { desk.newRoll() }
-                        .help("Delete the current scans and begin with other film. For more pictures from the same roll, put them in and choose Preview.")
+                        .help("Delete the current scans and begin with other film. For more pictures from the same roll, put them in and choose Make Preview.")
                         .disabled(bench.activity != nil || bench.roll?.strips.isEmpty == true)
                 }
                 ToolbarItem(placement: .principal) {
@@ -54,7 +54,7 @@ private struct MainButtons: View {
     var body: some View {
         if desk.mode == .film {
             let count = bench.toScan.count
-            Button("Preview") { Task { await bench.preview() } }
+            Button("Make Preview") { Task { await bench.preview() } }
                 .help(bench.roll?.kind == .print ? "Scan the glass quickly and find the print" : "Scan all the film quickly and find the pictures")
                 .disabled(bench.activity != nil || bench.device == nil)
             Button(count == 0 ? "Scan Pictures" : count == 1 ? "Scan 1 Picture" : "Scan \(count) Pictures") { Task { await desk.scan() } }

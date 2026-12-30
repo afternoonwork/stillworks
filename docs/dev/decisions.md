@@ -64,3 +64,4 @@
   - No signature from Apple: it costs 99 dollars a year, also for free programs. So the first start needs "Open Anyway", which the guide explains. Homebrew's own list takes no unsigned apps any more, so it is left out.
   - The app never used Apple's sandbox.
 - **2026-12-29, two words for scanners in public.** *Tested:* somebody has scanned with this model and Stillworks (`tested`, `confirmed`). *Supported:* Stillworks has a driver for it (`expected`, `limited`). The definitions stand above the list, so nobody is misled. No model is called "untested": that says something about us and not about the scanner. The four levels stay in the code.
+- **2026-12-30, "Make Preview".** The view and the button for it were both called "Preview" and looked alike. Apple's guidelines ask for nouns for views and verbs for actions. The buttons keep Apple's own style: macOS 15 shows no colour for `borderedProminent` in a toolbar, and a style of our own is not wanted.

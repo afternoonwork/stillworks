@@ -4,7 +4,7 @@
 
 ## Window
 ```
-┌ Next Scans  toolbar: [Preview | Scans]  Preview   Scan 7 ┬ Settings ┐
+┌ Next Scans  toolbar: [Preview | Scans]  Make Preview  Scan 7 ┬ Settings ┐
 │                                                          │ scanner  │
 │   Preview:   the holder with frames to move              │ film     │
 │   Scans:     one picture large, the strip below          │ sliders  │
@@ -17,7 +17,7 @@
 - A frame cannot leave the film it lies on. Its small picture always shows the film in that place and is never stretched.
 - Pictures zoom with two fingers, Command and the wheel, a double click or Command + and −, also while they are cropped. A click outside the crop ends cropping.
 - Picking grey shows a loupe with the measured piece and its colour.
-- One main button, named after the next step: Preview, Scan 7 frames, Export.
+- One main button, named after the next step: Make Preview, Scan 7 frames, Export.
 
 ## Look
 - System font, system controls, light and dark. Nothing around a picture has a colour: grey `#7A7A7A` in light, `#262626` in dark.
