@@ -25,17 +25,17 @@ public struct Option: Sendable, Equatable, Codable {
 
     private static func line(_ text: String) -> Option? {
         // exactly four spaces; explanations are indented by eight
-        guard let m = text.firstMatch(of: /^ {4}--?([A-Za-z][\w-]*)(.*)$/) else { return nil }
-        var rest = String(m.2), marks: [String] = []
-        while let tail = rest.firstMatch(of: /\ \[([^\[\]]*)\]$/) {  // [value] and then [inactive], [advanced], [read-only] or [hardware]
-            marks.insert(String(tail.1), at: 0)
-            rest.removeSubrange(tail.range)
+        guard let m = match(#"^ {4}--?([A-Za-z][\w-]*)(.*)$"#, text), let name = m[1] else { return nil }
+        var rest = m[2] ?? "", marks: [String] = []
+        while let tail = match(#" \[([^\[\]]*)\]$"#, rest), let whole = tail[0], let mark = tail[1] {  // [value] and then [inactive], [advanced], [read-only] or [hardware]
+            marks.insert(mark, at: 0)
+            rest.removeLast(whole.count)
         }
         let states = ["inactive", "advanced", "read-only", "hardware"]
         let state = marks.last.flatMap { states.contains($0) ? $0 : nil }
         let value = marks.first.flatMap { marks.count == 1 && state != nil ? nil : $0 }
         let (values, unit) = kinds(rest)
-        return Option(name: String(m.1), values: values, unit: unit, value: value, usable: state == nil || state == "advanced")
+        return Option(name: name, values: values, unit: unit, value: value, usable: state == nil || state == "advanced")
     }
 
     private static func kinds(_ text: String) -> (Values, String) {
@@ -43,13 +43,13 @@ public struct Option: Sendable, Equatable, Codable {
         var t = text.trimmingCharacters(in: .whitespaces)
         if t.hasPrefix("auto|") { t.removeFirst(5) }
         if t.hasPrefix("|") { t.removeFirst() }  // scanimage prints one too many before a list of numbers
-        if let r = t.firstMatch(of: /^(-?[\d.e+-]+?)\.\.(-?[\d.]+(?:e[+-]?\d+)?)([A-Za-z%]*)(?:,\.\.\.)?(?: \(in steps of ([\d.e+-]+)\))?$/),
-           let low = Double(r.1), let high = Double(r.2), low <= high {
-            return (.range(low...high, step: r.4.flatMap { Double($0) } ?? 0), String(r.3))
+        if let r = match(#"^(-?[\d.e+-]+?)\.\.(-?[\d.]+(?:e[+-]?\d+)?)([A-Za-z%]*)(?:,\.\.\.)?(?: \(in steps of ([\d.e+-]+)\))?$"#, t),
+           let low = r[1].flatMap(Double.init), let high = r[2].flatMap(Double.init), low <= high {
+            return (.range(low...high, step: r[4].flatMap(Double.init) ?? 0), r[3] ?? "")
         }
-        if let n = t.firstMatch(of: /^((?:-?[\d.]+\|)*-?[\d.]+)([A-Za-z%]*)(?:,\.\.\.)?$/) {
-            let numbers = n.1.split(separator: "|").compactMap { Double($0) }
-            if !numbers.isEmpty { return (.numbers(numbers), String(n.2)) }
+        if let n = match(#"^((?:-?[\d.]+\|)*-?[\d.]+)([A-Za-z%]*)(?:,\.\.\.)?$"#, t), let list = n[1] {
+            let numbers = list.split(separator: "|").compactMap { Double($0) }
+            if !numbers.isEmpty { return (.numbers(numbers), n[2] ?? "") }
         }
         if t.isEmpty || t.hasPrefix("<") || t.hasPrefix("{") { return (.free, "") }
         return (.words(t.components(separatedBy: "|")), "")

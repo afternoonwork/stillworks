@@ -8,7 +8,7 @@ RUST=1.101.0
 WORK="$(mktemp -d)"
 trap 'echo "build folder: $WORK"' ERR
 if [ -n "${SOURCES:-}" ]; then mkdir -p "$SOURCES"; SOURCES="$(cd "$SOURCES" && pwd)"; fi
-export MACOSX_DEPLOYMENT_TARGET=14.0 RUSTUP_HOME="$WORK/rustup" CARGO_HOME="$WORK/cargo" CARGO_TARGET_DIR="$WORK/target"
+export MACOSX_DEPLOYMENT_TARGET=12.0 RUSTUP_HOME="$WORK/rustup" CARGO_HOME="$WORK/cargo" CARGO_TARGET_DIR="$WORK/target"
 export RUSTFLAGS="--remap-path-prefix=$WORK=/build"
 
 fetch() { # file url sha256

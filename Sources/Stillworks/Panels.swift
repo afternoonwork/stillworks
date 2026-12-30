@@ -4,16 +4,15 @@ import SwiftUI
 
 /// Settings for the film and the next scans.
 struct FilmPanel: View {
-    @Environment(Desk.self) private var desk
-    @Environment(Workbench.self) private var bench
+    @EnvironmentObject private var desk: Desk
+    @EnvironmentObject private var bench: Workbench
 
     var body: some View {
-        @Bindable var desk = desk
         Form {
-            Section("Scanner") { ScannerStatus() }
+            Part("Scanner") { ScannerStatus() }
             if let roll = bench.roll {
                 let paper = roll.kind == .print
-                Section("Original") {
+                Part("Original") {
                     Picker("Type", selection: Binding { roll.kind } set: { kind in Task { await bench.setKind(kind) } }) {
                         ForEach(bench.kinds.contains(roll.kind) ? bench.kinds : [roll.kind], id: \.self) { Text($0.name).tag($0) }
                     }.disabled(!bench.canChangeKind).help("Can be changed until the first picture is scanned")
@@ -31,7 +30,7 @@ struct FilmPanel: View {
                     }
                     if !paper { Toggle("Show as negative", isOn: $desk.asNegative) }
                 }
-                Section("Scan") {
+                Part("Scan") {
                     Picker("Resolution", selection: Binding { roll.dpi } set: { bench.set(\.dpi, $0) }) {
                         ForEach(Array(Set(bench.resolutions + [roll.dpi])).sorted(), id: \.self) { Text("\($0.formatted(.number.grouping(.never))) dpi").tag($0) }
                     }
@@ -44,7 +43,7 @@ struct FilmPanel: View {
                     }
                 }
                 if let strip = bench.currentStrip, !paper {
-                    Section("Clear film") {
+                    Part("Clear film") {
                         if bench.previewScan?.single == true && roll.kind != .slide {
                             note("This scanner sees one picture at a time. For the best colours, preview a blank piece of the film first.")
                         }
@@ -54,7 +53,7 @@ struct FilmPanel: View {
                     if strip.hidden { Section { Label("The holder seems to cover part of a picture. Move the film a little, then choose Preview again.", systemImage: "exclamationmark.triangle") } }
                 }
             }
-        }.formStyle(.grouped)
+        }.panel()
     }
 
     private func note(_ text: LocalizedStringKey) -> some View { Text(text).font(.callout).foregroundStyle(.secondary) }
@@ -62,27 +61,26 @@ struct FilmPanel: View {
 
 /// The controls for one picture.
 struct PicturePanel: View {
-    @Environment(Desk.self) private var desk
-    @Environment(Workbench.self) private var bench
+    @EnvironmentObject private var desk: Desk
+    @EnvironmentObject private var bench: Workbench
 
     var body: some View {
-        @Bindable var desk = desk
         Form {
             if let id = desk.selected, let picture = bench.roll?[id], let scan = picture.scan {
-                Section("Light") {
+                Part("Light") {
                     Control("Exposure", picture, \.exposure)
                     Control("Contrast", picture, \.contrast)
                     Control("Shadows", picture, \.shadows)
                     Control("Highlights", picture, \.highlights)
                 }
                 if scan.roll.kind != .blackWhite {
-                    Section("Colour") {
+                    Part("Colour") {
                         Control("Temp", picture, \.temperature)
                         Control("Tint", picture, \.tint)
                         Button("Pick Grey") { desk.pointing = .neutral }.help("Correct the colours by clicking something that was grey or white")
                     }
                 }
-                Section("Picture") {
+                Part("Picture") {
                     HStack {
                         Button("Turn Left", systemImage: "rotate.left") { desk.turn(-1) }
                         Button("Turn Right", systemImage: "rotate.right") { desk.turn(1) }
@@ -99,23 +97,23 @@ struct PicturePanel: View {
                     Button("Reset Picture") { desk.startOver() }.disabled(picture.look == Picture(frame: scan.frame, kind: scan.roll.kind).look && picture.crop == nil)
                 }
             }
-        }.formStyle(.grouped)
+        }.panel()
     }
 }
 
 /// A slider that shows its change at once and can be undone as one step. A double click on its name sets it back.
 private struct Control: View {
-    @Environment(Workbench.self) private var bench
-    let name: LocalizedStringResource, picture: Picture, key: WritableKeyPath<Look, Double>
+    @EnvironmentObject private var bench: Workbench
+    let name: String.LocalizationValue, picture: Picture, key: WritableKeyPath<Look, Double>
     @State private var before: Picture?
 
-    init(_ name: LocalizedStringResource, _ picture: Picture, _ key: WritableKeyPath<Look, Double>) { (self.name, self.picture, self.key) = (name, picture, key) }
+    init(_ name: String.LocalizationValue, _ picture: Picture, _ key: WritableKeyPath<Look, Double>) { (self.name, self.picture, self.key) = (name, picture, key) }
 
     var body: some View {
         let value = picture.look[keyPath: key], shown = (value * 100).formatted(.number.precision(.fractionLength(0)).sign(strategy: .always(includingZero: false)))
         VStack(alignment: .leading, spacing: 2) {
             HStack {
-                Text(name)
+                Text(String(localized: name))
                 Spacer()
                 Text(shown).monospacedDigit().foregroundStyle(.secondary)
             }
@@ -129,7 +127,7 @@ private struct Control: View {
                 if pulling { before = picture } else if let old = before, let now = bench.roll?[picture.id] { bench.change([now], String(localized: name), from: [old]); before = nil }
             }
             .labelsHidden().controlSize(.small)
-            .accessibilityLabel(Text(name)).accessibilityValue(shown)
+            .accessibilityLabel(Text(String(localized: name))).accessibilityValue(shown)
         }
     }
 }

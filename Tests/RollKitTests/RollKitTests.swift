@@ -71,7 +71,7 @@ enum Sample {
     }
     func files() throws -> [String] { try FileManager.default.contentsOfDirectory(atPath: home.appendingPathComponent("Lake/Raw").path).sorted() }
     func until(_ done: () -> Bool) async throws {
-        for _ in 0..<1000 where !done() { try await Task.sleep(for: .milliseconds(10)) }
+        for _ in 0..<1000 where !done() { try await Task.sleep(nanoseconds: 10_000_000) }
         #expect(done())
     }
 
@@ -241,12 +241,12 @@ enum Sample {
         var last = w.images[id], seen = 0
         for i in 1...60 {
             w.change(id, "Exposure") { $0.look.exposure = Double(i) / 100 }
-            try await Task.sleep(for: .milliseconds(5))
+            try await Task.sleep(nanoseconds: 5_000_000)
             if w.images[id] !== last { (last, seen) = (w.images[id], seen + 1) }
         }
         #expect(seen > 1, "drawn while it is pulled, not only at the end")
         let calm = try #require(w.roll?[id])
-        try await Task.sleep(for: .milliseconds(500))
+        try await Task.sleep(nanoseconds: 500_000_000)
         let shown = try #require(w.images[id]?.dataProvider?.data), right = try #require(await w.image(calm)?.dataProvider?.data)
         #expect(shown == right && w.problem == nil, "the last setting is what stays")
     }

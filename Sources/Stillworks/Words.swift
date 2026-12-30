@@ -58,7 +58,7 @@ extension Scan.DustLeft {
 /// What is wrong, and what to do about it.
 struct Explanation {
     let title, advice: String
-    init(_ title: LocalizedStringResource, _ advice: LocalizedStringResource) { (self.title, self.advice) = (String(localized: title), String(localized: advice)) }
+    init(_ title: String.LocalizationValue, _ advice: String.LocalizationValue) { (self.title, self.advice) = (String(localized: title), String(localized: advice)) }
 }
 
 func explanation(_ error: any Error) -> Explanation {

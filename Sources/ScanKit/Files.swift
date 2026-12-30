@@ -12,7 +12,7 @@ enum Files {
     static var film: URL { sane.deletingLastPathComponent().appendingPathComponent("film/stillworks-film") }
 
     /// What has to stay when the app ends.
-    static var support: URL { URL.applicationSupportDirectory.appendingPathComponent("Stillworks") }
+    static var support: URL { FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Stillworks") }
 
     /// The folder with `scanimage` and the drivers' settings.
     static var sane: URL {

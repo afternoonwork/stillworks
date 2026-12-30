@@ -32,11 +32,10 @@ private extension FilmPreview { var size: CGSize { CGSize(width: Double(raw.widt
 
 /// The film as it lies in the holder. Frames show their picture in its place and can be moved.
 struct FilmView: View {
-    @Environment(Desk.self) private var desk
-    @Environment(Workbench.self) private var bench
+    @EnvironmentObject private var desk: Desk
+    @EnvironmentObject private var bench: Workbench
     @State private var moving: (id: Picture.ID, frame: Frame)?  // while the mouse pulls
     @State private var drawn: Frame?
-    @FocusState private var focused: Bool
     private var upright: Bool { bench.roll?.kind == .print }
 
     var body: some View {
@@ -51,7 +50,6 @@ struct FilmView: View {
                         .position(x: whole.midX, y: whole.midY)
                         .contentShape(.rect)
                         .gesture(drawing(table, preview))
-                        .onTapGesture { click($0, table) }
                     if desk.pointing != .clearFilm {
                         ForEach(Array(strip.pictures.enumerated()), id: \.element.id) { n, picture in
                             frame(picture, n + 1, table, preview)
@@ -68,14 +66,15 @@ struct FilmView: View {
             .safeAreaInset(edge: .top, spacing: 0) {
                 if desk.pointing == .clearFilm { Hint("Click a clear gap between two pictures. Press Esc to cancel.") }
             }
-            .focusable().focusEffectDisabled().focused($focused).onAppear { focused = true }
-            .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow]) { press in
-                press.modifiers.contains(.option) ? desk.moveFrame(press.key, resize: press.modifiers.contains(.shift)) : desk.step(press.key == .leftArrow || press.key == .upArrow ? -1 : 1)
-                return .handled
-            }
-            .onKeyPress(.space) { desk.change("Choose Pictures") { $0.wanted.toggle() }; return .handled }
-            .onKeyPress(.escape) { desk.pointing = nil; return .handled }
-            .onDeleteCommand { desk.removeFrame() }
+            .background(Keys(desk: desk, delete: desk.removeFrame) { key, with in
+                switch key {
+                case .arrow(let way): with.contains(.option) ? desk.moveFrame(way, resize: with.contains(.shift)) : desk.step(way == .left || way == .up ? -1 : 1)
+                case .space: desk.change("Choose Pictures") { $0.wanted.toggle() }
+                case .escape: desk.pointing = nil
+                case .enter: return false
+                }
+                return true
+            })
         } else if bench.currentStrip != nil {
             ProgressView().controlSize(.large)
         } else {
@@ -112,21 +111,23 @@ struct FilmView: View {
     }
 
     private func click(_ place: CGPoint, _ table: Table) {
-        focused = true
+        desk.takeKeys()
         guard desk.pointing == .clearFilm else { desk.selected = nil; return }
         let p = table.glass(place)
         desk.pointing = nil
         bench.pickClearFilm(x: p.x, y: p.y)
     }
 
-    /// Pulling over free film draws a new frame.
+    /// Pulling over free film draws a new frame. Without pulling it is a click, whose place SwiftUI tells only since macOS 13.
     private func drawing(_ table: Table, _ preview: FilmPreview) -> some Gesture {
-        DragGesture(minimumDistance: 6)
+        DragGesture(minimumDistance: 0)
             .onChanged {
+                guard drawn != nil || hypot($0.translation.width, $0.translation.height) >= 6 else { return }
                 let a = table.glass($0.startLocation), b = table.glass($0.location)
                 drawn = Frame(x: min(a.x, b.x), y: min(a.y, b.y), width: abs(a.x - b.x), height: abs(a.y - b.y)).cut(to: preview.room(x: a.x, y: a.y))
             }
-            .onEnded { _ in
+            .onEnded {
+                if drawn == nil { click($0.location, table) }
                 if let drawn, drawn.width > 5, drawn.height > 5 {
                     let new = Picture(frame: drawn, kind: preview.kind)
                     bench.add(new, String(localized: "Add Frame"))
@@ -167,8 +168,8 @@ private struct LiveView: View {
 
 /// One frame: its picture, a tick if it is to be scanned, and handles while it is chosen.
 private struct FrameView: View {
-    @Environment(Desk.self) private var desk
-    @Environment(Workbench.self) private var bench
+    @EnvironmentObject private var desk: Desk
+    @EnvironmentObject private var bench: Workbench
     let picture: Picture, number: Int, rect: CGRect, scale: Double, upright: Bool
     let seen: CGRect  // where the film lies that the small picture shows
     let moved: (Frame, Bool) -> Void
@@ -251,7 +252,7 @@ private struct FrameView: View {
 
     private func handle(_ side: Alignment, _ edit: @escaping (inout Frame, Double, Double) -> Void) -> some View {
         let tall = side == .leading || side == .trailing
-        return Capsule().fill(upright ? Color.onPaper : .chosen).stroke(.white, lineWidth: 1).frame(width: tall ? 7 : 26, height: tall ? 26 : 7)
+        return Capsule().fill(upright ? Color.onPaper : .chosen).overlay { Capsule().stroke(.white, lineWidth: 1) }.frame(width: tall ? 7 : 26, height: tall ? 26 : 7)
             .contentShape(.rect.inset(by: -8)).gesture(pull(edit))
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: side)
     }
@@ -266,9 +267,9 @@ struct Hint: View {
 
 extension Desk {
     /// Moves the chosen frame by a quarter of a millimetre the way the arrow points on the screen, or moves only its right or lower side.
-    func moveFrame(_ key: KeyEquivalent, resize: Bool) {
+    func moveFrame(_ arrow: MoveCommandDirection, resize: Bool) {
         let step = 0.25, upright = bench.roll?.kind == .print
-        let way: (x: Double, y: Double) = upright ? [.leftArrow: (-step, 0), .rightArrow: (step, 0), .upArrow: (0, -step), .downArrow: (0, step)][key] ?? (0, 0) : [.leftArrow: (0, -step), .rightArrow: (0, step), .upArrow: (step, 0), .downArrow: (-step, 0)][key] ?? (0, 0)
+        let way: (x: Double, y: Double) = upright ? [.left: (-step, 0), .right: (step, 0), .up: (0, -step), .down: (0, step)][arrow] ?? (0, 0) : [.left: (0, -step), .right: (0, step), .up: (step, 0), .down: (-step, 0)][arrow] ?? (0, 0)
         guard let selected, bench.roll?[selected]?.wanted == true else { return }
         guard let film = bench.previewScan else { return }
         change("Move Frame") {

@@ -8,7 +8,7 @@ RUST=1.101.0
 WORK="$(mktemp -d)"
 trap 'echo "build folder: $WORK"' ERR
 if [ -n "${SOURCES:-}" ]; then mkdir -p "$SOURCES"; SOURCES="$(cd "$SOURCES" && pwd)"; fi
-export MACOSX_DEPLOYMENT_TARGET=14.0 RUSTUP_HOME="$WORK/rustup" CARGO_HOME="$WORK/cargo" CARGO_TARGET_DIR="$WORK/target"
+export MACOSX_DEPLOYMENT_TARGET=12.0 RUSTUP_HOME="$WORK/rustup" CARGO_HOME="$WORK/cargo" CARGO_TARGET_DIR="$WORK/target"
 export RUSTUP_TOOLCHAIN="$RUST"  # nkscan's own wish would load compilers for ten more systems
 export RUSTFLAGS="--remap-path-prefix=$WORK=/build"
 

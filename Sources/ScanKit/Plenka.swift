@@ -82,7 +82,7 @@ struct Plenka: Sendable {
 
     /// Each pass counts from 0 to 100 again.
     static func fraction(_ text: String, passes: Int) -> Double? {
-        let numbers = text.matches(of: /([\d.]+)%[ ]/).compactMap { Double($0.1) }
+        let numbers = text.components(separatedBy: "% ").dropLast().compactMap { part in Double(String(part.reversed().prefix { "0123456789.".contains($0) }.reversed())) }
         guard let now = numbers.last else { return nil }
         let done = zip(numbers, numbers.dropFirst()).count { $0 > $1 }
         return (Double(min(done, passes - 1)) + now / 100) / Double(passes)

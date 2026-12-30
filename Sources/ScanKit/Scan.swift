@@ -204,7 +204,7 @@ public final class ScanJob: @unchecked Sendable {
 
     /// Lines the pixma driver reports as missing. A few at the end are normal, more than 1% is a broken scan.
     private func lines(_ text: String) throws -> Int {
-        guard let m = text.firstMatch(of: /expected \((\d+) lines\) but \d+ received \((\d+) lines\)/), let wanted = Int(m.1), let got = Int(m.2) else { return 0 }
+        guard let m = match(#"expected \((\d+) lines\) but \d+ received \((\d+) lines\)"#, text), let wanted = m[1].flatMap({ Int($0) }), let got = m[2].flatMap({ Int($0) }) else { return 0 }
         if wanted - got > wanted / 100 { throw ScanError.incomplete(got: got, wanted: wanted) }
         return wanted - got
     }

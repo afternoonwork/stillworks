@@ -3,6 +3,8 @@
 "Pictures" = "Bilder";
 "View" = "Ansicht";
 "Preview" = "Vorschau";
+"Show Settings" = "Einstellungen einblenden";
+"Hide Settings" = "Einstellungen ausblenden";
 "Scan %lld Pictures" = "%lld Bilder scannen";
 "Scan 1 Picture" = "1 Bild scannen";
 "Export…" = "Exportieren …";

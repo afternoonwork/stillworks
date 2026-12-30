@@ -9,13 +9,15 @@ import Testing
     let home = FileManager.default.temporaryDirectory.appendingPathComponent("stillworks-speed-\(UUID().uuidString)")
     deinit { try? FileManager.default.removeItem(at: home) }
 
+    private var now: Double { ProcessInfo.processInfo.systemUptime }
+
     /// The best of some tries in milliseconds, and the most memory above the start in MB.
     private func measure(_ name: String, under limit: Double, memory: Double = .infinity, tries: Int = 3, _ work: () async throws -> Void) async rethrows {
         var best = Double.infinity, most = 0.0
         for _ in 0..<tries {
-            let watch = MemoryWatch(), start = ContinuousClock.now
+            let watch = MemoryWatch(), start = now
             try await work()
-            let passed = (ContinuousClock.now - start) / .milliseconds(1)
+            let passed = (now - start) * 1000
             (best, most) = (min(best, passed), max(most, watch.stop()))
         }
         print(String(format: "SPEED %@: %.0f ms (target %.0f), %.0f MB (target %.0f)", name, best, limit, most, memory))
@@ -63,7 +65,7 @@ import Testing
             let w = Workbench(device: device)
             try w.create(home.appendingPathComponent(UUID().uuidString), kind: .colour)
             await w.preview()
-            while w.images.count < 4 { try await Task.sleep(for: .milliseconds(1)) }
+            while w.images.count < 4 { try await Task.sleep(nanoseconds: 1_000_000) }
         }
     }
 
@@ -72,13 +74,13 @@ import Testing
         try await measure("open a roll of 36, first picture", under: 150, memory: 100, tries: 2) {
             let w = Workbench()
             try w.open(folder)
-            while w.images.isEmpty { try await Task.sleep(for: .milliseconds(1)) }
+            while w.images.isEmpty { try await Task.sleep(nanoseconds: 1_000_000) }
             w.close()
         }
         try await measure("open a roll of 36, all pictures", under: 4000, memory: 450, tries: 2) {
             let w = Workbench()
             try w.open(folder)
-            while w.images.count < 36 { try await Task.sleep(for: .milliseconds(1)) }
+            while w.images.count < 36 { try await Task.sleep(nanoseconds: 1_000_000) }
             w.close()
         }
         let document = try folder.load(), picture = document.pictures[0], room = Darkroom()
@@ -92,24 +94,23 @@ import Testing
 
     /// The longest time in ms that the main thread did not answer, which is how long the window stands still.
     private func longestPause(_ work: () async throws -> Void) async rethrows -> Double {
-        let clock = ContinuousClock()
-        var longest = Duration.zero, last = clock.now
+        var longest = 0.0, last = now
         let beat = Task { @MainActor in
             while !Task.isCancelled {
-                longest = max(longest, clock.now - last)
-                last = clock.now
-                try? await Task.sleep(for: .milliseconds(1))
+                longest = max(longest, now - last)
+                last = now
+                try? await Task.sleep(nanoseconds: 1_000_000)
             }
         }
         try await work()
-        longest = max(longest, clock.now - last)
+        longest = max(longest, now - last)
         beat.cancel()
-        return longest / .milliseconds(1)
+        return longest * 1000
     }
 
     @Test func theWindowNeverStandsStill() async throws {
         let folder = try roll("Long", 36, 26, 38, dpi: 1200), w = Workbench()
-        func until(_ count: Int) async throws { while w.images.count < count { try await Task.sleep(for: .milliseconds(1)) } }
+        func until(_ count: Int) async throws { while w.images.count < count { try await Task.sleep(nanoseconds: 1_000_000) } }
         func check(_ name: String, _ work: () async throws -> Void) async rethrows {
             let pause = try await longestPause(work)
             print(String(format: "SPEED pause while %@: %.0f ms (target 50)", name, pause))
@@ -118,7 +119,7 @@ import Testing
         try await check("opening a roll of 36") { try w.open(folder); try await until(36) }
         let all = try #require(w.roll?.pictures)
         try await check("changing all 36 pictures") {
-            for i in 0..<20 { w.change(all.map { var p = $0; p.look.exposure = Double(i) / 40; return p }, "Light"); try await Task.sleep(for: .milliseconds(16)) }
+            for i in 0..<20 { w.change(all.map { var p = $0; p.look.exposure = Double(i) / 40; return p }, "Light"); try await Task.sleep(nanoseconds: 16_000_000) }
         }
         await check("exporting") { _ = await w.export(all.prefix(6).map(\.id), as: Export(), to: self.home) }
         w.close()
@@ -135,7 +136,7 @@ import Testing
         let folder = try roll("Session", 12, 26, 38, dpi: 1200), w = Workbench()
         func work() async throws {
             try w.open(folder)
-            while w.images.count < 12 { try await Task.sleep(for: .milliseconds(1)) }
+            while w.images.count < 12 { try await Task.sleep(nanoseconds: 1_000_000) }
             for (i, p) in w.roll!.pictures.enumerated() {
                 w.change(p.id, "Light") { $0.look.exposure = Double(i) / 20 }
                 _ = await w.image(w.roll![p.id]!, full: true)
@@ -145,7 +146,7 @@ import Testing
         for _ in 0..<3 { try await work() }
         let watch = MemoryWatch()
         for _ in 0..<15 { try await work() }
-        try await Task.sleep(for: .seconds(0.5))
+        try await Task.sleep(nanoseconds: UInt64(0.5 * 1e9))
         let more = watch.now
         _ = watch.stop()
         print(String(format: "SPEED a long session, 180 pictures: %.0f MB more (target 30)", more))

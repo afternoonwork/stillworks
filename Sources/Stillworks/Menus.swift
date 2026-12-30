@@ -3,8 +3,9 @@ import ScanKit
 import SwiftUI
 
 struct Menus: Commands {
-    let desk: Desk
-    private var bench: Workbench { desk.bench }
+    @ObservedObject var desk: Desk
+    @ObservedObject var bench: Workbench
+    @AppStorage("settingsShown") private var settings = true
     private var idle: Bool { bench.roll != nil && bench.activity == nil }
     private var hasPicture: Bool { desk.mode == .pictures && desk.selected != nil }
 
@@ -21,6 +22,8 @@ struct Menus: Commands {
             Button(desk.zoomed ? "Fit to Window" : "Actual Size") { desk.zoomed.toggle() }.keyboardShortcut("0").disabled(!hasPicture)
             Button("Zoom In") { desk.zoom(by: 1.5) }.keyboardShortcut("+").disabled(!hasPicture)
             Button("Zoom Out") { desk.zoom(by: 1 / 1.5) }.keyboardShortcut("-").disabled(!hasPicture)
+            Divider()
+            Button(settings ? "Hide Settings" : "Show Settings") { settings.toggle() }.keyboardShortcut("i", modifiers: [.command, .control])
             Divider()
         }
         CommandGroup(replacing: .help) {

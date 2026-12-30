@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "Stillworks",
-    platforms: [.macOS(.v14)],
+    platforms: [.macOS(.v12)],
     products: [
         .executable(name: "Stillworks", targets: ["Stillworks"]),
         .executable(name: "stillworks-cli", targets: ["stillworks-cli"]),

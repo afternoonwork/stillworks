@@ -4,9 +4,8 @@ import SwiftUI
 
 /// One picture large, and the row of scanned pictures below.
 struct PicturesView: View {
-    @Environment(Desk.self) private var desk
-    @Environment(Workbench.self) private var bench
-    @FocusState private var focused: Bool
+    @EnvironmentObject private var desk: Desk
+    @EnvironmentObject private var bench: Workbench
 
     var body: some View {
         if desk.shown.isEmpty {
@@ -19,14 +18,15 @@ struct PicturesView: View {
                 if let id = desk.selected, let picture = bench.roll?[id], picture.scan != nil { LargePicture(picture: picture).id(id) } else { Color.clear }
                 row
             }
-            .focusable().focusEffectDisabled().focused($focused).onAppear { focused = true }
-            .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow]) { press in
-                if desk.cropping { desk.pushCrop(press.key, out: press.modifiers.contains(.shift)) } else { desk.step(press.key == .leftArrow || press.key == .upArrow ? -1 : 1) }
-                return .handled
-            }
-            .onKeyPress(.space) { desk.zoomed.toggle(); return .handled }
-            .onKeyPress(.return) { desk.cropping = false; return .handled }
-            .onKeyPress(.escape) { (desk.pointing, desk.cropping, desk.zoomed) = (nil, false, false); return .handled }
+            .background(Keys(desk: desk) { key, with in
+                switch key {
+                case .arrow(let way): if desk.cropping { desk.pushCrop(way, out: with.contains(.shift)) } else { desk.step(way == .left || way == .up ? -1 : 1) }
+                case .space: desk.zoomed.toggle()
+                case .enter: desk.cropping = false
+                case .escape: (desk.pointing, desk.cropping, desk.zoomed) = (nil, false, false)
+                }
+                return true
+            })
         }
     }
 
@@ -35,7 +35,7 @@ struct PicturesView: View {
             ScrollView(.horizontal) {
                 HStack(spacing: 6) {
                     ForEach(Array(desk.shown.enumerated()), id: \.element.id) { n, picture in
-                        Button { (desk.cropping, desk.selected, focused) = (false, picture.id, true) } label: {
+                        Button { (desk.cropping, desk.selected) = (false, picture.id); desk.takeKeys() } label: {
                             Group {
                                 if let image = bench.images[picture.id] { Image(decorative: image, scale: 1).resizable().scaledToFit() } else { ProgressView().frame(width: 100) }
                             }
@@ -48,7 +48,7 @@ struct PicturesView: View {
                 }.padding(.horizontal, 12)
             }
             .frame(height: 100).background(.black.opacity(0.25))
-            .onChange(of: desk.selected, initial: true) { reader.scrollTo(desk.selected) }
+            .onAppear { reader.scrollTo(desk.selected) }.onChange(of: desk.selected) { reader.scrollTo($0) }
         }
     }
 }
@@ -85,8 +85,8 @@ struct Viewport {
 }
 
 private struct LargePicture: View {
-    @Environment(Desk.self) private var desk
-    @Environment(Workbench.self) private var bench
+    @EnvironmentObject private var desk: Desk
+    @EnvironmentObject private var bench: Workbench
     @Environment(\.displayScale) private var pixels
     let picture: Picture
     @State private var special: (image: CGImage, whole: Bool)?  // in full size, or with the film border for cropping
@@ -120,7 +120,7 @@ private struct LargePicture: View {
                     }
                 }
                 .background(ZoomEvents { act($0, at: $1, view) })
-                .onChange(of: view.fit, initial: true) { desk.fit = view.fit }
+                .onAppear { desk.fit = view.fit }.onChange(of: view.fit) { desk.fit = $0 }
             }
         }
         .clipped()
@@ -128,10 +128,10 @@ private struct LargePicture: View {
             if desk.pointing == .neutral { Hint("Click something that was grey or white. Press Esc to cancel.") }
             if desk.cropping { Hint("Drag the sides or use the arrow keys, with Shift to move outwards. Click outside or press Return when you are done.") }
         }
-        .onChange(of: desk.cropping) { centre = CGPoint(x: 0.5, y: 0.5) }
+        .onChange(of: desk.cropping) { _ in centre = CGPoint(x: 0.5, y: 0.5) }
         .task(id: Wish(picture: picture, full: full, cropping: desk.cropping)) {
             guard full || desk.cropping else { special = nil; return }
-            if special != nil { try? await Task.sleep(for: .seconds(0.15)) }  // while a slider is pulled
+            if special != nil { try? await Task.sleep(seconds: 0.15) }  // while a slider is pulled
             if Task.isCancelled { return }
             let whole = desk.cropping, image = await bench.image(picture, full: full, cropped: !whole)
             if !Task.isCancelled { special = image.map { ($0, whole) } }
@@ -145,6 +145,14 @@ private struct LargePicture: View {
         switch event {
         case .zoom(let by): view.zoom(to: (view.zoom ?? view.fit) * by, at: p)
         case .toggle: view.zoom(to: view.zoom == nil ? 1 : 0, at: p)
+        case .doubleClick:
+            if !desk.cropping, view.rect.contains(p) { _ = act(.toggle, at: p, view) }
+            return false
+        case .hover(let inside):
+            guard desk.pointing == .neutral else { return false }
+            desk.spot = inside && view.rect.contains(p) ? CGPoint(x: (p.x - view.rect.minX) / view.rect.width, y: (p.y - view.rect.minY) / view.rect.height) : nil
+            if desk.spot != nil { NSCursor.crosshair.set() }
+            return false
         case .move(let x, let y):
             guard view.zoom != nil else { return false }
             view.move(x, y)
@@ -155,18 +163,8 @@ private struct LargePicture: View {
 
     private func shown(_ image: CGImage, _ view: Viewport) -> some View {
         Image(image, scale: 1, label: Text("Picture")).resizable()
-            .onTapGesture(count: 2) { p in
-                if !desk.cropping { _ = act(.toggle, at: CGPoint(x: view.rect.minX + p.x, y: view.rect.minY + p.y), view) }
-            }
-            .onContinuousHover { hover in
-                guard desk.pointing == .neutral else { return }
-                if case .active(let p) = hover {
-                    desk.spot = CGPoint(x: p.x / view.rect.width, y: p.y / view.rect.height)
-                    NSCursor.crosshair.set()
-                } else { desk.spot = nil }
-            }
-            .simultaneousGesture(SpatialTapGesture().onEnded { tap in
-                guard desk.pointing == .neutral else { return }
+            .simultaneousGesture(DragGesture(minimumDistance: 0).onEnded { tap in  // a click, whose place SwiftUI tells only since macOS 13
+                guard desk.pointing == .neutral, hypot(tap.translation.width, tap.translation.height) < 3 else { return }
                 desk.pointing = nil
                 Task { await bench.pickNeutral(picture.id, x: tap.location.x / view.rect.width, y: tap.location.y / view.rect.height, String(localized: "Pick Grey")) }
             })
@@ -220,8 +218,9 @@ struct Loupe: View {
 }
 
 /// Two fingers on the trackpad or the wheel of the mouse, which SwiftUI does not pass on. With Command the wheel zooms.
+/// Also where the mouse is and where it clicks twice, which SwiftUI tells only since macOS 13.
 private struct ZoomEvents: NSViewRepresentable {
-    enum Kind { case zoom(Double), toggle, move(Double, Double) }
+    enum Kind { case zoom(Double), toggle, move(Double, Double), doubleClick, hover(Bool) }
     let act: (Kind, CGPoint) -> Bool
 
     func makeNSView(context: Context) -> Listener { Listener() }
@@ -235,11 +234,19 @@ private struct ZoomEvents: NSViewRepresentable {
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             if let monitor { NSEvent.removeMonitor(monitor) }
-            monitor = window == nil ? nil : NSEvent.addLocalMonitorForEvents(matching: [.magnify, .smartMagnify, .scrollWheel]) { [weak self] event in
+            monitor = window == nil ? nil : NSEvent.addLocalMonitorForEvents(matching: [.magnify, .smartMagnify, .scrollWheel, .leftMouseDown]) { [weak self] event in
                 nonisolated(unsafe) let event = event  // these arrive on the main thread
                 return MainActor.assumeIsolated { self?.took(event) == true } ? nil : event
             }
         }
+
+        override func updateTrackingAreas() {
+            super.updateTrackingAreas()
+            trackingAreas.forEach(removeTrackingArea)
+            addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self))
+        }
+        override func mouseMoved(with event: NSEvent) { _ = act?(.hover(true), convert(event.locationInWindow, from: nil)) }
+        override func mouseExited(with event: NSEvent) { _ = act?(.hover(false), .zero) }
 
         func took(_ event: NSEvent) -> Bool {
             let p = convert(event.locationInWindow, from: nil)
@@ -247,6 +254,7 @@ private struct ZoomEvents: NSViewRepresentable {
             switch event.type {
             case .magnify: return act(.zoom(1 + event.magnification), p)
             case .smartMagnify: return act(.toggle, p)
+            case .leftMouseDown: return event.clickCount == 2 && act(.doubleClick, p)
             default:
                 let lines = event.hasPreciseScrollingDeltas ? 1.0 : 10.0
                 if event.modifierFlags.contains(.command) { return act(.zoom(exp(event.scrollingDeltaY * lines / 200)), p) }
@@ -258,8 +266,8 @@ private struct ZoomEvents: NSViewRepresentable {
 
 /// The crop on top of the whole scan. Its sides can be pulled.
 private struct CropFrame: View {
-    @Environment(Desk.self) private var desk
-    @Environment(Workbench.self) private var bench
+    @EnvironmentObject private var desk: Desk
+    @EnvironmentObject private var bench: Workbench
     let picture: Picture
     @State private var live: CGRect?
     private var colour: Color { picture.scan?.roll.kind == .print ? .onPaper : .white }
@@ -322,14 +330,14 @@ extension Desk {
     }
 
     /// Moves one side of the crop the way the arrow points: inwards the side behind it, outwards the side ahead.
-    func pushCrop(_ key: KeyEquivalent, out: Bool) {
+    func pushCrop(_ arrow: MoveCommandDirection, out: Bool) {
         change("Crop") {
             let r = $0.cropShown, step = 0.005
             var (left, right, top, bottom) = (r.minX, r.maxX, r.minY, r.maxY)
-            switch key {
-            case .leftArrow: if out { left = max(left - step, 0) } else { right = max(right - step, left + 0.05) }
-            case .rightArrow: if out { right = min(right + step, 1) } else { left = min(left + step, right - 0.05) }
-            case .upArrow: if out { top = max(top - step, 0) } else { bottom = max(bottom - step, top + 0.05) }
+            switch arrow {
+            case .left: if out { left = max(left - step, 0) } else { right = max(right - step, left + 0.05) }
+            case .right: if out { right = min(right + step, 1) } else { left = min(left + step, right - 0.05) }
+            case .up: if out { top = max(top - step, 0) } else { bottom = max(bottom - step, top + 0.05) }
             default: if out { bottom = min(bottom + step, 1) } else { top = min(top + step, bottom - 0.05) }
             }
             $0.cropShown = CGRect(x: left, y: top, width: right - left, height: bottom - top)

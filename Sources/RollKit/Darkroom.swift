@@ -1,6 +1,7 @@
 import CoreGraphics
 import FilmKit
 import Foundation
+import ScanKit
 
 /// Develops pictures away from the main thread and remembers the small copies, so that a control answers at once.
 public actor Darkroom {
@@ -47,7 +48,7 @@ public struct Export: Codable, Sendable, Equatable {
     static func highestNumber(after start: String, in target: URL) -> Int {
         let start = start.lowercased(), files = (try? FileManager.default.contentsOfDirectory(atPath: target.path)) ?? []
         return files.map { $0.lowercased() }.filter { $0.hasPrefix(start) }.compactMap {
-            $0.dropFirst(start.count).wholeMatch(of: /(\d{2,3})( raw| infrared)?( \(\d+\))?\.(jpg|tif)/).flatMap { Int($0.1) }
+            match(#"^(\d{2,3})( raw| infrared)?( \(\d+\))?\.(jpg|tif)$"#, String($0.dropFirst(start.count)))?[1].flatMap { Int($0) }
         }.max() ?? 0
     }
 

@@ -4,23 +4,17 @@ import ScanKit
 import SwiftUI
 
 struct MainWindow: View {
-    @Environment(Desk.self) private var desk
-    @Environment(Workbench.self) private var bench
+    @EnvironmentObject private var desk: Desk
+    @EnvironmentObject private var bench: Workbench
     @Environment(\.undoManager) private var undo
-    @Environment(\.openWindow) private var openWindow
     @AppStorage("settingsShown") private var settings = true
 
     var body: some View {
-        @Bindable var desk = desk
-        @Bindable var bench = bench
         Group { if desk.mode == .film { FilmView() } else { PicturesView() } }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.surround)
             .safeAreaInset(edge: .bottom, spacing: 0) { if let a = bench.activity { ActivityBar(activity: a) } }
-            .inspector(isPresented: $settings) {
-                Group { if desk.mode == .film { FilmPanel() } else { PicturePanel() } }
-                    .inspectorColumnWidth(min: 260, ideal: 270, max: 340)
-            }
+            .settings(shown: $settings) { if desk.mode == .film { FilmPanel() } else { PicturePanel() } }
             .navigationTitle("Stillworks")
             .toolbar {
                 ToolbarItem(placement: .navigation) {
@@ -36,9 +30,9 @@ struct MainWindow: View {
                 }
                 ToolbarItemGroup(placement: .primaryAction) { MainButtons() }
             }
-        .onAppear { desk.openWindow = { openWindow(id: "main") } }
-        .onChange(of: undo, initial: true) { bench.undo = undo }
-        .onChange(of: bench.folder) { undo?.removeAllActions() }
+        .onAppear { bench.undo = undo }
+        .onChange(of: undo) { bench.undo = $0 }
+        .onChange(of: bench.folder) { _ in undo?.removeAllActions() }
         .sheet(isPresented: $desk.exporting) { ExportSheet() }
         .alert(bench.problem.map { explanation($0).title } ?? "", isPresented: Binding { bench.problem != nil } set: { if !$0 { bench.problem = nil } }, presenting: bench.problem.map(explanation)) { _ in
             Button("OK") {}
@@ -48,8 +42,8 @@ struct MainWindow: View {
 
 /// The next step, always at the same place.
 private struct MainButtons: View {
-    @Environment(Desk.self) private var desk
-    @Environment(Workbench.self) private var bench
+    @EnvironmentObject private var desk: Desk
+    @EnvironmentObject private var bench: Workbench
 
     var body: some View {
         if desk.mode == .film {
@@ -70,7 +64,7 @@ private struct MainButtons: View {
 }
 
 struct ScannerStatus: View {
-    @Environment(Workbench.self) private var bench
+    @EnvironmentObject private var bench: Workbench
 
     var body: some View {
         switch bench.scanner {
@@ -82,7 +76,7 @@ struct ScannerStatus: View {
             status("\(device.name)", nil, "checkmark.circle")
         case .failed(let error):
             VStack(alignment: .leading, spacing: 6) {
-                Label(explanation(error).title, systemImage: "exclamationmark.triangle").fontWeight(.medium).fixedSize(horizontal: false, vertical: true)
+                Label(explanation(error).title, systemImage: "exclamationmark.triangle").font(.body.weight(.medium)).fixedSize(horizontal: false, vertical: true)
                 Text(explanation(error).advice).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 Button("Try Again") { Task { await bench.connect() } }
             }
@@ -101,7 +95,7 @@ struct ScannerStatus: View {
 }
 
 private struct ActivityBar: View {
-    @Environment(Workbench.self) private var bench
+    @EnvironmentObject private var bench: Workbench
     let activity: Workbench.Activity
 
     var body: some View {
@@ -135,8 +129,8 @@ private struct SmoothBar: View {
 }
 
 private struct ExportSheet: View {
-    @Environment(Desk.self) private var desk
-    @Environment(Workbench.self) private var bench
+    @EnvironmentObject private var desk: Desk
+    @EnvironmentObject private var bench: Workbench
     @Environment(\.dismiss) private var dismiss
     @AppStorage("exportJPEG") private var jpeg = true
     @AppStorage("exportTIFF") private var tiff = false
@@ -154,7 +148,6 @@ private struct ExportSheet: View {
     private var hasInfrared: Bool { chosen.contains { $0.scan?.infrared != nil } }
 
     var body: some View {
-        @Bindable var desk = desk
         VStack(alignment: .leading, spacing: 16) {
             Text("Export").font(.title2.weight(.semibold))
             Picker("Pictures", selection: $all) {
@@ -173,7 +166,7 @@ private struct ExportSheet: View {
                 Text(hasInfrared ? "The infrared scan shows only the dust. It is slightly larger than the raw scan, so the other app must align the two." : "There is no infrared scan here. It is only made if “Remove dust” is on while scanning.")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             } }
-            LabeledContent("File name") { TextField("File name", text: $desk.name).labelsHidden() }
+            HStack { Text("File name"); TextField("File name", text: $desk.name).labelsHidden() }
             HStack {
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)

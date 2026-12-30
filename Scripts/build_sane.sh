@@ -17,7 +17,7 @@ DRIVERS="pixma genesys epson2 epson plustek avision coolscan2 coolscan3 pieusb h
 WORK="$(mktemp -d)"  # libtool breaks on spaces in the project's path
 trap 'echo "build folder: $WORK"' ERR
 P="$WORK/prefix"; JOBS="${JOBS:-$(sysctl -n hw.ncpu)}"
-export MACOSX_DEPLOYMENT_TARGET=14.0 CC="clang -arch $ARCH" CXX="clang++ -arch $ARCH"
+export MACOSX_DEPLOYMENT_TARGET=12.0 CC="clang -arch $ARCH" CXX="clang++ -arch $ARCH"
 HOST="--host=${ARCH/arm64/aarch64}-apple-darwin"
 
 SOURCES="${SOURCES:-$WORK/sources}"; mkdir -p "$SOURCES"; SOURCES="$(cd "$SOURCES" && pwd)"

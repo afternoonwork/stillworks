@@ -4,27 +4,25 @@ import SwiftUI
 
 @main struct StillworksApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
-    @State private var desk = Desk()
+    @StateObject private var desk = Desk()
 
     var body: some Scene {
-        Window("Stillworks", id: "main") {
+        WindowGroup {
             MainWindow()
-                .environment(desk)
-                .environment(desk.bench)
+                .environmentObject(desk)
+                .environmentObject(desk.bench)
                 .tint(.accent)
-                .frame(minWidth: Desk.smallest.width, minHeight: Desk.smallest.height)
+                .frame(minWidth: Desk.smallest.width, idealWidth: 1280, maxWidth: .infinity, minHeight: Desk.smallest.height, idealHeight: 800, maxHeight: .infinity)
                 .task { delegate.desk = desk; await desk.start() }
         }
-        .defaultSize(width: 1280, height: 800)
-        .commands {
-            Menus(desk: desk)
-            InspectorCommands()
-        }
+        .commands { Menus(desk: desk, bench: desk.bench) }
     }
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     weak var desk: Desk?
+
+    func applicationWillFinishLaunching(_ notification: Notification) { NSWindow.allowsAutomaticWindowTabbing = false }  // there is only one window
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
@@ -34,7 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard desk.bench.activity != nil else { return desk.leave() ? .terminateNow : .terminateCancel }
         desk.bench.stop()
         Task {
-            while desk.bench.activity != nil { try? await Task.sleep(for: .seconds(0.1)) }
+            while desk.bench.activity != nil { try? await Task.sleep(seconds: 0.1) }
             sender.reply(toApplicationShouldTerminate: desk.leave())
         }
         return .terminateLater
@@ -42,30 +40,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 /// What the window shows, apart from the roll itself.
-@MainActor @Observable final class Desk {
+@MainActor final class Desk: ObservableObject {
     enum Mode: String, CaseIterable { case film, pictures }
     enum Pointing { case clearFilm, neutral }
     static let smallest = CGSize(width: 1100, height: 600)  // below this the toolbar hides the button for scanning
 
     let bench: Workbench
-    var mode = Mode.film
-    var selected: Picture.ID?
-    var pointing: Pointing? { didSet { spot = nil } }  // the next click picks a place
-    var spot: CGPoint?  // under the mouse while grey is picked, in shares of the picture
-    var cropping = false { didSet { if cropping != oldValue { zoom = nil } } }
-    var zoom: Double?  // pixels on the screen for one of the scan, nil fits the picture into the window
+    @Published var mode = Mode.film
+    @Published var selected: Picture.ID?
+    @Published var pointing: Pointing? { didSet { spot = nil } }  // the next click picks a place
+    @Published var spot: CGPoint?  // under the mouse while grey is picked, in shares of the picture
+    @Published var cropping = false { didSet { if cropping != oldValue { zoom = nil } } }
+    @Published var zoom: Double?  // pixels on the screen for one of the scan, nil fits the picture into the window
     var zoomed: Bool { get { zoom != nil } set { zoom = newValue ? 1 : nil } }
-    @ObservationIgnored var fit = 1.0  // the zoom that fits
-    var asNegative = false
-    var exporting = false
-    var name = ""  // of the exported files, before their number
-    @ObservationIgnored var openWindow: (() -> Void)?
+    var fit = 1.0  // the zoom that fits
+    @Published var asNegative = false
+    @Published var exporting = false
+    @Published var name = ""  // of the exported files, before their number
+    weak var keys: NSView?  // takes the arrow keys
 
     /// Scans are kept here only until the next roll begins or Stillworks is closed.
     /// shortcut: two copies of Stillworks at once would delete each other's scans, macOS opens only one; lock the folder if that ever changes.
     private let place: URL
 
-    init(bench: Workbench, place: URL = .applicationSupportDirectory.appendingPathComponent("Stillworks/Roll")) { (self.bench, self.place) = (bench, place) }
+    init(bench: Workbench, place: URL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Stillworks/Roll")) { (self.bench, self.place) = (bench, place) }
 
     convenience init() {
         // For work on the app without a scanner: a scan of the whole film area, played back as if it were one.
@@ -77,6 +75,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         begin()
         if !(bench.device is RecordedScanner) { await bench.watchScanners() }
     }
+
+    /// Lets the film or the picture take the keys again.
+    func takeKeys() { keys?.window?.makeFirstResponder(keys) }
 
     /// Opens the working folder, once.
     func begin() {
@@ -94,7 +95,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Empties the working folder before the app closes. False if the user wants to stay.
     func leave() -> Bool {
         guard mayDelete(quitting: true) else {
-            openWindow?()  // closing the window is what may have ended the app
+            // Closing the window is what may have ended the app. This is the same as a click in the Dock: it brings the window back.
+            if !NSApp.windows.contains(where: { $0.isVisible && $0.canBecomeMain }) { NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: .init()) }
             return false
         }
         try? bench.newRoll(in: place)
@@ -104,7 +106,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: Pictures that nobody has exported
 
     enum Answer { case export, cancel, delete }
-    @ObservationIgnored var ask: @MainActor (_ count: Int, _ quitting: Bool) -> Answer = Desk.askInFront
+    var ask: @MainActor (_ count: Int, _ quitting: Bool) -> Answer = Desk.askInFront
 
     private func mayDelete(quitting: Bool) -> Bool {
         let left = bench.unsaved
@@ -149,7 +151,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if bench.problem == nil, bench.toScan.isEmpty, mode == .film { show(.pictures) }
     }
 
-    func change(_ name: LocalizedStringResource, _ edit: (inout Picture) -> Void) {
+    func change(_ name: String.LocalizationValue, _ edit: (inout Picture) -> Void) {
         if let selected { bench.change(selected, String(localized: name)) { edit(&$0) } }
     }
 }
