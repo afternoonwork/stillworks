@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds our small program for Nikon's film scanners (Scripts/nikon, on nkscan 0.24.1) into vendor/nikon, one for Intel and Apple silicon.
+# Builds our small program for Nikon's and Minolta's film scanners (Scripts/film, with nkscan 0.24.1) into vendor/film, one for Intel and Apple silicon.
 # The Rust compiler goes into a temporary folder and is deleted afterwards. "build_film.sh test" also runs the tests of both.
 # SOURCES=<folder> keeps the source code there, or takes it from there if it is there already.
 set -euo pipefail
