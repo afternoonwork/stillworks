@@ -5,7 +5,7 @@ description: "Tell us whether your film scanner works with Stillworks. It helps 
 
 # Tell us about your scanner
 
-Stillworks has drivers for hundreds of scanners, but the only one we own is a Canon CanoScan 8800F. For all the others, we depend on people who have one at home. Please **scan something and tell us how it went.** If it worked, we move your model from Supported to **Tested**, so that everybody with the same scanner knows.
+Stillworks has drivers for hundreds of scanners. Please **scan something and tell us how it went.** If it worked, we move your model from Supported to **Tested**, so that everybody with the same scanner knows.
 
 A report about a scanner that doesn’t work is worth just as much.
 
