@@ -20,6 +20,13 @@ extension View {
     }
 }
 
+extension Scene {
+    /// macOS 12 starts with the smallest size and then remembers what the user makes of it.
+    func startSize(width: Double, height: Double) -> some Scene {
+        if #available(macOS 13, *) { return defaultSize(width: width, height: height) } else { return self }
+    }
+}
+
 @MainActor extension Form {
     @ViewBuilder func panel() -> some View {
         if #available(macOS 13, *), !old { formStyle(.grouped) } else { ScrollView { padding(16).frame(maxWidth: .infinity, alignment: .leading) } }

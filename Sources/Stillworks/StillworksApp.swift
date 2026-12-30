@@ -7,14 +7,15 @@ import SwiftUI
     @StateObject private var desk = Desk()
 
     var body: some Scene {
-        WindowGroup {
+        WindowGroup(id: "main") {
             MainWindow()
                 .environmentObject(desk)
                 .environmentObject(desk.bench)
                 .tint(.accent)
-                .frame(minWidth: Desk.smallest.width, idealWidth: 1280, maxWidth: .infinity, minHeight: Desk.smallest.height, idealHeight: 800, maxHeight: .infinity)
+                .frame(minWidth: Desk.smallest.width, minHeight: Desk.smallest.height)
                 .task { delegate.desk = desk; await desk.start() }
         }
+        .startSize(width: 1280, height: 800)
         .commands { Menus(desk: desk, bench: desk.bench) }
     }
 }
