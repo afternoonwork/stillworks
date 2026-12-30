@@ -1,72 +1,75 @@
-# Decisions
+# How it works and why
 
-- **2026-12-26, name and scope.** Stillworks; Mac only; film only; only scanners SANE supports. (Prints and other drivers came later, see below.)
-- **2026-12-26, public repository.** So that the tests on GitHub's Apple silicon Macs cost nothing.
-- **2026-12-26, one driver at a time.** All film drivers are built into one `scanimage`. `-d <driver>` opens the first scanner of that driver and starts no other one. Known limit: of two scanners with the same driver only the first is found.
-- **2026-12-26, one patched SANE build.** The infrared change touches only the 8800F's line in the pixma driver.
-- **2026-12-26, scanners are asked for raw light:** no colour correction, no brightness curve, positive film, highest depth. The words for this come from the drivers' source code and are tested only for pixma. `straight` says whether the driver is known to deliver light without a curve.
-- **2026-12-26, the area is what arrived, not what was asked.** The 8800F's driver promises 297 mm of film and lights 250.6 mm.
-- **2026-12-26, leftovers of a crash.** `scanimage` goes on when its parent dies and blocks the scanner. The lock file holds its number, the next scan ends it with one signal and waits. A second signal cuts a scan off hard; the 8800F then answers with I/O errors until it is switched off and on (a USB reset does not help). A closed pipe counts as a signal too, so its messages go into a file.
-- **2026-12-26, SANE's licence.** Checked in the files' own notices, which overrule SANE's summary. `scanimage` and the drivers `genesys`, `epson2` and `coolscan3` are GPL without the exception for linking; `epson2` and `coolscan3` name version 2 without "or later". So: never link SANE into the app, not even later for speed; only start `scanimage`. Every copy we give away comes with the licence text and the complete source of SANE, libusb and our patch. SANE's comments are not copied into the scanner list.
-- **2026-12-26, nothing measured is fixed.** Openings are found by their brightest 15 mm (a holder glows a little beside bright film), empty light by the brightest pixels, the stretch between infrared and colour by the dust itself. Without a match a picture stays as it is.
-- **2026-12-26, a dust match above 0.7 counts at once.** Large specks also fit a few pixels beside the right place, so the comparison with those places refused a match of 0.95. Of 214 wrong pairs of real scans none came above 0.63; all 13 older colour negatives reach 0.80 or more. (Film scanned next in the same place of the holder can match higher, probably by dust on the holder glass; the old check let that through too.) Weaker matches are still compared.
-- **2026-12-26, colours by table.** Every step works on one channel, so 65536 values per channel are worked out once and looked up. No graphics card is needed: a 6x6 frame at 2400 dpi takes three seconds, reading and writing included.
-- **2026-12-26, haze correction at half strength** and with a control, because it was tuned on four lake photos.
-- **2026-12-26, the picture follows a slider while it is pulled.** Each step used to cancel the drawing before it, so the picture stood still until the slider rested. Now a drawing is finished and then only the last setting is drawn next: about 20 new pictures a second with real 2400 dpi scans.
-- **2026-12-27, prints too.** Stillworks is no longer film only: "Print" is a type beside the kinds of film, so that people without film, or with a scanner without a film light, can use it. One page at a time, no straightening, no PDF, no text recognition: film stays the main thing. Without PDF and text recognition it is no document scanner, so it is not called one. A scanner that can do only one of the two goes there by itself.
-- **2026-12-27, a page is found by its edge,** not by its brightness: lids are white, grey or black, and none is evenly lit. The lid is the smooth area that goes furthest around the glass. If in doubt the frame is the whole glass, because too much lid can be cropped and a missing margin cannot be brought back.
-- **2026-12-27, white is the scanner's own white.** Prints are not stretched. If a driver is not known to deliver plain light (`straight`), its scan is taken as already brightened for the screen. By their source code this holds for `avision`, `plustek` and `pixma` with 8 bits; `genesys` and `pixma` use no curve with 16 bits. Nothing is known about `hp5590`.
-- **2026-12-27, silver is recognised.** Black and white film scanned as colour film showed itself in infrared, matched perfectly (0.96) and was "repaired" all over. Now the lighter and darker half of the picture are compared: in infrared, silver differs about as much as in visible light (1.15 on a real scan), dyes hardly at all (0.02 to 0.03 on seven scans of colour negatives). Above 0.5 the scan stays as it is and the app says why.
-- **2026-12-27, three drivers for prints:** `xerox_mfp`, `hp3900` and `niash` bring 58 more scanners with a glass. Drivers that mostly serve document feeders stay out. `hp3900` names film sources for nearly every model, with or without a film light, so Stillworks does not use them until somebody with such a scanner has tried. By its source code it delivers plain light; `niash` would brighten with a gamma of 1.6 and is told to use the usual 2.2.
-- **2026-12-27, seven more for old flatbeds:** `hp`, `mustek_usb`, `umax1220u`, `rts8891`, `sm3840`, `sm3600` and `epsonds`. SANE's data do not say which Epsons of `epsonds` have a glass, so `make_scanner_list.py` names them; the others only feed sheets and stay unsupported. `epsonds` is kept from searching the network. By their source code `mustek_usb`, `sm3600` and `sm3840` deliver plain light; `umax1220u` brightens with a fixed gamma of about 1.5, so its prints may be a little dark. `artec_eplus48u` stays out: it needs a firmware file from the maker.
-- **2026-12-28, infrared for large Epsons.** The driver `epson2` has an infrared mode for the 4990, V700, V750, V800 and V850, but SANE leaves it out of every build, because its header hides the picture type for infrared. A second patch puts it back and delivers it as grey, since `scanimage` writes no file header for the hidden type. This replaces "one patched SANE build" above: there are now two patches. SANE's authors tried it on the 4990 only.
-- **2026-12-28, sheets.** 4x5 inch gives one picture per opening of the holder, 8x10 inch the whole area. Both only on request, because a 4x5 sheet is as long as a 6x12 picture. 8x10 uses the driver's second film area (`TPU8x10`), which has its own lens and starts elsewhere, so changing to it needs a new preview. The driver has no infrared there.
-- **2026-12-28, no scan above 4 GB.** `scanimage` writes TIFF files, whose sizes have 32 bits. Such a scan is refused before it starts: 4x5 at 6400 dpi, 8x10 at 4800 dpi.
-- **2026-12-28, Epson V500, V550 and V600 through Epson's driver.** This changes "only scanners SANE supports". They need a program from Epson inside the scanner, which SANE does not have and we may not give away. Epson's ICA driver for macOS brings it and offers the film light to every app through Apple's ImageCaptureCore, so nothing of Epson's comes with Stillworks. Film is always asked for as positive, and the maker's filters are switched off. Limits: no infrared, so no dust removal, and an unknown brightness curve (`straight` is false). Only these three models: others are added when somebody can try them.
-- **2026-12-28, twelve more Epsons through Epson's driver.** This replaces "only these three models" above: they are added before somebody has tried them, as "limited". Version 5.8.23 of the driver names a film light for the 2480/2580, 3170, 3490/3590, 4180, 4490, V100, V200, V300, V330, V350, V370 and F-3200. The driver is asked which lights exist, so models with the same USB number but no film light only offer the glass.
-- **2026-12-28, Epson's driver after Rosetta.** The ICA driver 5.8.23 (2023) has only Intel code, and no newer one was found. From macOS 28 on it will not run on Apple silicon. Found by looking into Epson's packages, nothing was tried on a scanner:
-  - V550: Epson Scan 2 brings an ICA driver for both processors. macOS should offer it to Stillworks in the same way.
-  - V600, V330, V370: Epson Scan 2 runs on both processors, but its ICA part is empty. Only a TWAIN part is there.
-  - 2480/2580, 3490/3590: SANE's driver `snapscan` can use them. It needs the scanner's program from Epson, a file that the ICA driver brings, so the user already has it and we give nothing away.
-  - V600 with infrared: the open project plenka (LGPL) drives it without Epson's driver and has done so on a real one. It needs the same kind of file, and the one in Epson's package is the one it accepts. Done, see below.
-  - 3170, 4180, 4490, V100, V200, V300, V350, V500: no way known. They need a new driver, made from recordings of a real scanner. The F-3200 takes Epson's usual commands directly, so `epson2` may be able to drive it.
-- **2026-12-28, one USB number for several slide scanners.** SANE's driver `pieusb` tells them apart by a number inside the scanner and opens only those in its settings. So the list names every model that SANE calls at least basic and that is in these settings, with the weakest level of them. PowerSlide 4000, DigitDia 5000 and CrystalScan 7250 are missing in the settings. The Reflecta RPS 10M is in the settings, but not in SANE's list of models, so it stays out until there is proof that it works.
-- **2026-12-28, plenka for the film side of the Epson V600.** It is the only free program that drives this scanner with infrared, and it needs no Rosetta. It stays a separate program, built from one fixed version (0.5.0) and checked. Its firmware is read from Epson's installed driver at each start and never stored for longer or given away.
-  - Our one change to it: Ctrl+C ends a scan properly. Without it the V600 has to be switched off and on.
-  - It scans colour and infrared in one go, so `Abilities.together` says that both pictures come from one scan. The infrared picture lies exactly over the colours then.
-  - Negatives are lit neutrally, as slides are, although plenka can light for the orange mask. All scanners deliver the same kind of picture that way.
-  - Epson's driver does the glass, which plenka cannot, and does everything if plenka or the file is missing or macOS holds the scanner.
-- **2026-12-28, SANE newer than 1.4.0.** SANE's main version has drivers that no release has yet: Minolta Dual IV, the second Plustek OpticFilm 8200i (07b3:1825, no infrared yet), Canon LiDE 500F (glass only), and a repair for infrared on the Nikon LS-50. So `build_sane.sh` takes one fixed commit, which git checks by its number. That source has no finished `configure`, so building needs four tools from Homebrew. The next release of SANE should replace it.
-- **2026-12-28, Dual IV.** It focuses only when asked, so Stillworks asks each time. Its automatic exposure stays off, because it would take out the orange mask. It scans the frame of the holder that is in place; choosing another one is not built.
-- **2026-12-28, no `snapscan` for the Epson 2480, 2580, 3490 and 3590 yet.** They stay with Epson's driver. SANE calls the film unit of the 2580 and 3590 unsupported, although they share their USB numbers with the 2480 and 3490. The 3490 also needs a file (`esfw51.bin`) that Epson's Mac package does not have. A way out after Rosetta remains the 2480 with `Esfw41.bin`, once somebody can try it.
-- **2026-12-29, nkscan for Nikon's LS-40, LS-50 and LS-5000.** The open library nkscan 0.24.1 (MIT or Apache 2.0) reads what a scanner can do from the scanner itself, finds the pictures of a strip and scans infrared together with the colours. SANE's driver sees only the first picture, no infrared in Stillworks, and was never tried with the LS-5000.
-  - Its own command line does not fit: it has no area and no exposure from outside, waits for film without an end, and puts the film out when it is stopped. So a small program of ours, `Scripts/film`, uses the library. It stays a separate program.
-  - It lays the pictures of a strip one below the other on one long film area, with dark bars of 5 mm between them. The app needs no idea of a picture number that way, and a strip looks as it does in a flatbed's holder.
-  - The preview looks for the pictures and writes their places to a file. Later scans use the same places, and are refused if the scanner says that the film was moved since.
-  - Exposure: 90% of what the scanner measured for itself when it was switched on, for all pictures and all film. Nothing is clipped, the orange mask stays, and the strip keeps one light. More light for dense negatives would give less noise, but then the light without film is no longer known. To be judged with real scans.
-  - Each scan takes the whole picture and cuts the wanted part out. nkscan reaches other places on a strip only with a measurement from the same session.
-  - Nikon's own data are taken out before building: the colour profiles, and a table that turns negatives over while the pictures are looked for. Neither came with a licence. Three straight lines replace the table. On nkscan's recordings of real film most places stay the same; where they differ by more than a millimetre (a thin strip, the start of a roll), ours fit the even distance of the pictures better. The build looks for the removed data in the finished program.
-  - Open question: nkscan's authors write that many of its steps follow Nikon Scan, which they took apart. Their licence covers their own code. This was left open while Stillworks was meant to be sold. For a free program under the GPL the maintainer has decided to use nkscan.
-  - SANE's driver `coolscan3` still does the LS-40 and LS-50 if our program is missing or does not get along with the scanner.
-- **2026-12-29, dimage5400 for Minolta's Elite 5400 and 5400 II.** It is the only free driver for the 5400 II, and brings infrared for the 5400, which SANE scans without. Its author used it with one of each.
-  - It is written in Python with numpy. At first it ran unchanged, with a Python inside the app, which made 110 of the app's 139 MB. **Now it is written again in Rust,** in `Scripts/film`, together with our Nikon program, and Python is gone.
-  - Nobody here has the scanner, and a wrong command can lock the 5400 II up. So both versions ran against the same pretend scanner, with both models: never measured, connecting, no holder, preview, negative with infrared, slide, finest resolution, two slots, stopping while it scans and while it focuses, a lost connection, a refused command. Every byte sent, every answer asked for, every waiting time and their order are the same. The pictures differ by at most 1 of 65535. What the original sent is kept in `Scripts/film/src/minolta/commands`, and `build_film.sh test` compares with it. A pretend scanner proves that both do the same, not that a real one likes it.
-  - Our program is under the driver's licence, GPL 3 or later, and stays a separate program.
-  - The slots of the holder lie one below the other on one long film area, with dark bars of 5 mm between them, so the app needs no idea of a slot number.
-  - The scanner measures its light only while the holder is out. That is kept for later. If it is missing while a holder is in, the holder is pushed out. After a cancelled scan the holder comes out too: that is the driver's way to get the scanner ready again.
-  - Exposure: the usual one for the preview and for slides, a longer one for negatives, the same for the whole strip and measured in the preview. The driver takes the exposure out again, so all pictures have the same scale. At most 300 for the 5400 (it can do 511, but some changed lamps fail there) and 200 for the 5400 II (the driver's limit).
-  - Not used: the driver's film profile. It takes out faint stripes, but needs two scans of a clear piece of film.
-  - SANE's `avision` still does the 5400 if a part is missing or our program reports an error of its own.
-- **2026-12-29, open source, never sold.** Stillworks is free and stays free: the market is small, and selling brings more paperwork than it is worth. This ends the plans for a price, a trial and a shop.
-  - **Licence: GNU General Public License 3 or later.** It fits what is already in use: our driver for Minolta follows a program under GPL 3 or later, and the app starts drivers under the GPL. The copyright line says "The Stillworks authors", because this repository names nobody.
-  - **The drivers stay separate programs.** SANE's `epson2` and `coolscan3` allow only version 2 of the GPL, which must not be linked into a program under version 3. It is also practical: a driver that crashes does not take the app along.
-  - Outside libraries and code under licences that fit the GPL 3 are allowed from now on. Their origin is named in `THIRD-PARTY.md`.
-  - No signature from Apple: it costs 99 dollars a year, also for free programs. So the first start needs "Open Anyway", which the guide explains. Homebrew's own list takes no unsigned apps any more, so it is left out.
-  - The app never used Apple's sandbox.
-- **2026-12-29, two words for scanners in public.** *Tested:* somebody has scanned with this model and Stillworks (`tested`, `confirmed`). *Supported:* Stillworks has a driver for it (`expected`, `limited`). The definitions stand above the list, so nobody is misled. No model is called "untested": that says something about us and not about the scanner. The four levels stay in the code.
-- **2026-12-30, a build for macOS 12 and 13.** Old scanners often stand beside old Macs. For now it lives on its own branch, until it has been tried on a real Mac with macOS 12. Nobody here has macOS 13.
-  - One app for all systems. Only the panel at the side and the look of its groups differ: `OlderSystems.swift` in the app. `STILLWORKS_OLD=1` shows that window on a newer Mac, also with `Scripts/look.sh`.
-  - `ObservableObject` instead of `@Observable`, which needs macOS 14. More of the window is drawn again with each change.
-  - Keys, double clicks and the place of the mouse come from AppKit, because SwiftUI passes them on only since macOS 13 or 14. `NSRegularExpression` replaces Swift's own patterns.
-  - The menu has its own "Hide Settings", because Apple's needs macOS 14.
-- **2026-12-30, "Make Preview".** The view and the button for it were both called "Preview" and looked alike. Apple's guidelines ask for nouns for views and verbs for actions. The buttons keep Apple's own style: macOS 15 shows no colour for `borderedProminent` in a toolbar, and a style of our own is not wanted.
+What is true today, by topic.
+
+## The project
+- **Free and open source,** under the GNU General Public License 3 or later. The copyright line says "The Stillworks authors", because this repository names nobody.
+- **Film first, prints too.** Prints are for people without film, or with a scanner without a light for film. There is no PDF and no text recognition, so Stillworks is not called a document scanner.
+- **No signature from Apple.** It costs money each year, also for free programs. So the first start needs "Open Anyway", which the guide explains. Homebrew's own list takes no unsigned apps.
+- **macOS 12 or newer, one app for all systems.** Old scanners often stand beside old Macs. Only the panel at the side and the look of its groups differ, see `OlderSystems.swift` in the app. `STILLWORKS_OLD=1` shows the older window on a newer Mac, also with `Scripts/look.sh`. For the older systems the app uses `ObservableObject`, takes keys, double clicks and the place of the mouse from AppKit, and uses `NSRegularExpression`.
+- **Two words for scanners in public.** *Tested:* somebody has scanned with this model and Stillworks (`tested` and `confirmed` in the code). *Supported:* Stillworks has a driver for it (`expected` and `limited`). The definitions stand above the list of scanners.
+
+## Drivers
+- **They are separate programs and are never linked.** SANE's `epson2` and `coolscan3` allow only version 2 of the GPL, which does not go together with version 3 in one program. It is also practical: a driver that crashes does not take the app along. Every release comes with the licence texts and the complete source of the drivers.
+- **One driver at a time.** `scanimage -d <driver>` opens the first scanner of that driver and starts no other one. Of two scanners with the same driver only the first is found.
+- **Scanners are asked for raw light:** no colour correction, no brightness curve, positive film, highest depth. `straight` says whether a driver is known to deliver light without a curve.
+- **The area is what arrived, not what was asked.** The 8800F's driver promises 297 mm of film and lights 250.6 mm.
+- **After a crash** `scanimage` goes on and blocks the scanner. The lock file holds its number, and the next scan ends it with one signal and waits. A second signal cuts a scan off hard, and the 8800F then has to be switched off and on. A closed pipe counts as a signal too, so messages go into a file.
+- **No scan above 4 GB.** `scanimage` writes TIFF files, whose sizes have 32 bits. Such a scan is refused before it starts.
+
+### SANE
+- `build_sane.sh` takes one fixed commit after 1.4.0, because no release yet has the Minolta Dual IV, the second Plustek OpticFilm 8200i, the Canon LiDE 500F and a repair for infrared on the Nikon LS-50. The next release should replace it.
+- Two patches: infrared for the CanoScan 8800F, and infrared for the Epson 4990, V700, V750, V800 and V850. SANE has the second one, but leaves it out of every build. Its authors tried it on the 4990 only.
+- Some models share one USB number, for example the slide scanners of the driver `pieusb`. The list names every model that SANE calls at least basic, with the weakest level of them. The Reflecta RPS 10M is not in SANE's list of models, so it stays out until there is proof that it works.
+- Drivers that mostly serve document feeders stay out. So does `artec_eplus48u`, which needs a firmware file from the maker.
+- `hp3900` names film sources for nearly every model, with or without a light for film. They are not used until somebody with such a scanner has tried.
+- `epsonds` is kept from searching the network. `make_scanner_list.py` names the models that have a glass.
+- The Dual IV focuses only when asked, so Stillworks asks each time. Its automatic exposure stays off, because it would take out the orange mask.
+- 8x10 inch film uses the second film area of the large Epsons, which has its own lens and starts elsewhere. Changing to it needs a new preview, and there is no infrared.
+
+### Epson's own driver
+- Some Epsons need a program from Epson inside the scanner, which we may not give away. Epson's ICA driver for macOS brings it and offers the light for film to every app through Apple's ImageCaptureCore. The user installs it from Epson.
+- Film is asked for as positive, and the maker's filters are switched off. There is no infrared, so no dust removal. The brightness curve is unknown.
+- The driver is asked which lights exist, so a model without a light for film only offers the glass.
+- **Rosetta.** The driver (5.8.23) has only Intel code. From macOS 28 on it will not run on Apple silicon. What is known about ways out, from looking into Epson's packages:
+  - V550: Epson Scan 2 brings an ICA driver for both processors.
+  - V600: plenka scans film without Rosetta. Only the glass needs Epson's driver.
+  - 2480: SANE's driver `snapscan` with the file `Esfw41.bin`, once somebody can try it. The 3490 needs a file that Epson's Mac package does not have.
+  - F-3200: takes Epson's usual commands, so `epson2` may be able to drive it.
+  - The others need a new driver, made from recordings of a real scanner.
+
+### Epson V600: plenka
+- [plenka](https://github.com/mathgl67/plenka) drives the film side with infrared. It reads the scanner's firmware from Epson's installed driver at each start. It is never kept or given away.
+- Our one change: Ctrl+C ends a scan properly. Without it the V600 has to be switched off and on.
+- Colour and infrared come from one scan (`Abilities.together`), so the infrared picture lies exactly over the colours.
+- Negatives are lit neutrally, as slides are. All scanners deliver the same kind of picture that way.
+- Epson's driver does the glass, and everything if plenka or the file is missing or macOS holds the scanner.
+
+### Nikon LS-40, LS-50 and LS-5000: nkscan
+- [nkscan](https://github.com/activexray/nkscan) (MIT or Apache 2.0) finds the pictures of a strip and scans infrared together with the colours. Our small program in `Scripts/film` uses this library.
+- Nikon's own data, colour profiles and one table, are taken out before building, and three straight lines replace the table. The build looks for the removed data in the finished program.
+- The pictures of a strip lie one below the other on one long film area, with dark bars of 5 mm between them. The app needs no idea of a picture number that way.
+- The preview looks for the pictures and writes their places to a file. Later scans use the same places, and are refused if the scanner says that the film was moved since.
+- Exposure: 90% of what the scanner measured when it was switched on, for all pictures. Nothing is clipped, and the strip keeps one light.
+- Each scan takes the whole picture and cuts the wanted part out.
+- SANE's `coolscan3` does the LS-40 and LS-50 if our program is missing or does not get along with the scanner.
+
+### Minolta 5400 and 5400 II: after dimage5400
+- Our program in `Scripts/film` follows [dimage5400](https://github.com/verysimples/dimage5400) (GPL 3 or later), a driver in Python whose author used it with one of each. Written again in Rust, it needs no Python inside the app.
+- A wrong command can lock the 5400 II up. So the commands of the original are kept in `Scripts/film/src/minolta/commands`, and `build_film.sh test` compares ours with them on a pretend scanner: same bytes, same order, same waiting times. This proves that both do the same, not that a real scanner likes it.
+- The slots of the holder lie one below the other, as Nikon's pictures do.
+- The scanner measures its light only while the holder is out, so it may push the holder out. After a cancelled scan it does so too: that is the driver's way to get the scanner ready again.
+- Exposure: longer for negatives, the same for the whole strip and measured in the preview. The limits are 300 for the 5400, because some changed lamps fail above it, and 200 for the 5400 II.
+- Not used: the driver's film profile. It takes out faint stripes, but needs two scans of a clear piece of film.
+- SANE's `avision` does the 5400 if a part is missing or our program reports an error of its own.
+
+## Pictures
+- **Nothing measured on one scanner is fixed.** Openings of the holder are found by their brightest 15 mm, empty light by the brightest pixels, the stretch between infrared and colour by the dust itself. Without a match a picture stays as it is.
+- **Colours by table.** Every step works on one channel, so 65536 values per channel are worked out once and looked up. No graphics card is needed.
+- **Haze correction** works at half strength, because it was tuned on few pictures.
+- **A dust match above 0.7 counts at once.** Of 214 wrong pairs of real scans none came above 0.63, and 13 right ones reached 0.80 or more. Weaker matches are compared with places beside them.
+- **Silver is recognised.** In infrared, the silver of black and white film looks like dust all over. It differs about as much there as in visible light, dyes hardly at all. Such a scan stays as it is, and the app says why.
+- **The picture follows a slider.** A drawing is finished first, then only the last setting is drawn next.
+- **A print is found by its edge,** not by its brightness: lids are white, grey or black, and none is evenly lit. If in doubt the frame is the whole glass, because too much lid can be cropped and a missing margin cannot be brought back.
+- **White is the scanner's own white.** Prints are not stretched. If a driver is not known to deliver plain light, its scan is taken as already brightened for the screen.
+- **Sheet film only on request,** because a 4x5 sheet is as long as a 6x12 picture.
