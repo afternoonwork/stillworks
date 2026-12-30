@@ -7,7 +7,7 @@ description: "A free Mac app for old film scanners. It finds the scanner, scans 
 
 Stillworks is a free Mac app that gets old film scanners working again. It scans 35mm, medium format and sheet film, and it turns your negatives into finished pictures. You can use it for slides and prints too.
 
-![Stillworks with a scanned colour negative: a village by a lake](images/en/picture.jpg)
+![Stillworks with a scanned colour negative: a village by a lake](images/en/picture.webp)
 
 **[Download Stillworks](https://github.com/afternoonwork/stillworks/releases/latest)** · for macOS 14 or newer, Intel and Apple silicon · [Is my scanner supported?](scanners.md)
 
