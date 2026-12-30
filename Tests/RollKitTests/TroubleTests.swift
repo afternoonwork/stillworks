@@ -11,7 +11,7 @@ import Testing
     deinit { try? FileManager.default.removeItem(at: home) }
 
     private func until(_ done: () -> Bool) async throws {
-        for _ in 0..<1000 where !done() { try await Task.sleep(for: .milliseconds(10)) }
+        for _ in 0..<1000 where !done() { try await Task.sleep(nanoseconds: 10_000_000) }
         #expect(done())
     }
 

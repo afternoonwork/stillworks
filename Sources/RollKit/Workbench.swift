@@ -1,7 +1,7 @@
+import Combine
 import CoreGraphics
 import FilmKit
 import Foundation
-import Observation
 import ScanKit
 
 /// Runs something long away from the main thread.
@@ -12,7 +12,7 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
 }
 
 /// The open roll, the scanner, and everything that can be done with them. The window only shows it.
-@MainActor @Observable public final class Workbench {
+@MainActor public final class Workbench: ObservableObject {
     public enum ScannerState {
         case missing
         case connecting(String)
@@ -25,19 +25,19 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
         public var ends: Date?  // about when all is done, known after the first picture
     }
 
-    public private(set) var scanner = ScannerState.missing
-    public private(set) var folder: RollFolder?
-    public private(set) var roll: RollDocument?
-    public private(set) var activity: Activity?
-    public var problem: (any Error)?  // what went wrong last, until the user has read it
+    @Published public private(set) var scanner = ScannerState.missing
+    @Published public private(set) var folder: RollFolder?
+    @Published public private(set) var roll: RollDocument?
+    @Published public private(set) var activity: Activity?
+    @Published public var problem: (any Error)?  // what went wrong last, until the user has read it
 
-    public private(set) var strip: Strip.ID? { didSet { if strip != oldValue { (previewScan, previewImage, measured) = (nil, nil, nil) } } }
-    public private(set) var previewScan: FilmPreview?
-    public private(set) var previewImage: CGImage?
+    @Published public private(set) var strip: Strip.ID? { didSet { if strip != oldValue { (previewScan, previewImage, measured) = (nil, nil, nil) } } }
+    @Published public private(set) var previewScan: FilmPreview?
+    @Published public private(set) var previewImage: CGImage?
     /// Small pictures of the frames, from the preview until they are scanned.
-    public private(set) var images: [Picture.ID: CGImage] = [:]
+    @Published public private(set) var images: [Picture.ID: CGImage] = [:]
     /// The frame that a small picture shows, which is not the picture's own while that is being pulled.
-    private var drawnFrom: [Picture.ID: Frame] = [:]
+    @Published private var drawnFrom: [Picture.ID: Frame] = [:]
 
     /// The picture that is being scanned, as far as it has arrived.
     public struct Live {
@@ -47,16 +47,16 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
         public var share = 0.0  // how much has arrived
         public var length: Double  // of the whole, for a width of 1
     }
-    public private(set) var live: Live?
-    @ObservationIgnored private let darkroom = Darkroom()
+    @Published public private(set) var live: Live?
+    private let darkroom = Darkroom()
     public weak var undo: UndoManager?
 
-    @ObservationIgnored private var task: (any ScanTask)?
-    @ObservationIgnored private var stopped = false
-    @ObservationIgnored private var measured: (frames: [Frame], colours: Roll)?  // of the current strip, until a frame moves
-    @ObservationIgnored private var saving: Task<Void, Never>?
-    @ObservationIgnored private var drawing: [Picture.ID: Task<Void, Never>] = [:]
-    @ObservationIgnored private var toDraw: [Picture.ID: Frame?] = [:]  // changed since its drawing began, with a frame that is being pulled
+    private var task: (any ScanTask)?
+    private var stopped = false
+    private var measured: (frames: [Frame], colours: Roll)?  // of the current strip, until a frame moves
+    private var saving: Task<Void, Never>?
+    private var drawing: [Picture.ID: Task<Void, Never>] = [:]
+    private var toDraw: [Picture.ID: Frame?] = [:]  // changed since its drawing began, with a frame that is being pulled
 
     public init(device: (any ScanDevice)? = nil) { if let device { scanner = .ready(device) } }
 
@@ -99,7 +99,7 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
     public func watchScanners() async {
         for await _ in USB.changes() {
             while activity != nil {  // a scan that loses its scanner ends first
-                guard (try? await Task.sleep(for: .seconds(0.5))) != nil else { return }
+                guard (try? await Task.sleep(seconds: 0.5)) != nil else { return }
             }
             let found = USB.scanners().first
             if let now = device as? FilmScanner {
@@ -130,7 +130,7 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
     /// A scanner that was just switched on needs some seconds before it answers.
     private func answer(of known: KnownScanner) async throws -> FilmScanner {
         for _ in 0..<3 {
-            do { return try await offMain { try FilmScanner.connect(known) } } catch ScanError.notReady { try await Task.sleep(for: .seconds(4)) }
+            do { return try await offMain { try FilmScanner.connect(known) } } catch ScanError.notReady { try await Task.sleep(seconds: 4) }
         }
         return try await offMain { try FilmScanner.connect(known) }
     }
@@ -193,7 +193,7 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
     private func saveSoon() {
         saving?.cancel()
         saving = Task { [weak self] in
-            guard (try? await Task.sleep(for: .seconds(0.5))) != nil else { return }
+            guard (try? await Task.sleep(seconds: 0.5)) != nil else { return }
             self?.saveNow()
         }
     }
@@ -328,7 +328,7 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
         defer { task = nil }
         let watch = develop.map { develop in
             Task { [weak self] in
-                while (try? await Task.sleep(for: .seconds(Self.glance))) != nil { await self?.look(at: file.appendingPathExtension("part"), develop) }
+                while (try? await Task.sleep(seconds: Self.glance)) != nil { await self?.look(at: file.appendingPathExtension("part"), develop) }
             }
         }
         defer { watch?.cancel() }
@@ -581,7 +581,7 @@ func offMain<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async thro
         await busy(.export) {
             guard let folder, let all = roll?.pictures else { return }
             let numbered = all.filter { $0.scan != nil }.enumerated().filter { ids.contains($1.id) }
-            let title = String((name ?? folder.name).replacing(/[\/:]/, with: "-").trimmingPrefix { $0 == "." }).trimmingCharacters(in: .whitespaces)
+            let title = String((name ?? folder.name).replacingOccurrences(of: "[/:]", with: "-", options: .regularExpression).drop { $0 == "." }).trimmingCharacters(in: .whitespaces)
             let start = title.isEmpty ? "" : title + " ", key = target.standardizedFileURL.appendingPathComponent(start).path
             let before = roll?.exportedAfter?[key] ?? Export.highestNumber(after: start, in: target)
             var failed: (any Error)?

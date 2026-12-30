@@ -28,7 +28,7 @@ import Testing
         let bench: Workbench
         if let path = ProcessInfo.processInfo.environment["STILLWORKS_RECORDING"] {
             let film = try RawScan.read(URL(fileURLWithPath: path))
-            let dark = URL(fileURLWithPath: path.replacing(".tif", with: "-infrared.tif"))
+            let dark = URL(fileURLWithPath: path.replacingOccurrences(of: ".tif", with: "-infrared.tif"))
             let infrared = FileManager.default.fileExists(atPath: dark.path) ? try RawScan.read(dark).scan : nil
             bench = Workbench(device: RecordedScanner(film: film.scan, infrared: infrared, dpi: film.dpi, seconds: 0.5))
         } else { bench = Workbench(device: RecordedScanner(film: Self.drawn(), dpi: 150)) }
@@ -36,7 +36,7 @@ import Testing
         desk.ask = { _, _ in .cancel }
         window = Front(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .resizable, .closable, .fullSizeContentView], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
-        window.contentViewController = NSHostingController(rootView: MainWindow().environment(desk).environment(bench).tint(.accent))
+        window.contentViewController = NSHostingController(rootView: MainWindow().environmentObject(desk).environmentObject(bench).tint(.accent))
         window.setContentSize(size)
         window.orderBack(nil)
     }
@@ -59,13 +59,13 @@ import Testing
     }
 
     func until(_ done: () -> Bool) async throws {
-        for _ in 0..<1500 where !done() { try await Task.sleep(for: .milliseconds(10)) }
+        for _ in 0..<1500 where !done() { try await Task.sleep(nanoseconds: 10_000_000) }
         #expect(done())
     }
 
     /// Lets the window draw, then checks that it shows something and saves it if wanted.
     func look(_ name: String) async throws {
-        try await Task.sleep(for: .milliseconds(350))
+        try await Task.sleep(nanoseconds: 350_000_000)
         window.displayIfNeeded()
         let view = try #require((window.attachedSheet ?? window).contentView?.superview), picture = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))  // with its title bar, or the dialog in front
         view.cacheDisplay(in: view.bounds, to: picture)
@@ -117,13 +117,13 @@ import Testing
         try await look("9-crop")
         func crop() throws -> Crop { try #require(desk.bench.roll?[pictures[1].id].flatMap { $0.crop ?? $0.scan?.crop }) }
         let start = try crop()
-        for key in [KeyEquivalent.leftArrow, .rightArrow, .upArrow, .downArrow] { desk.pushCrop(key, out: false) }
+        for key in [MoveCommandDirection.left, .right, .up, .down] { desk.pushCrop(key, out: false) }
         let smaller = try crop()
         #expect(smaller.left > start.left && smaller.top > start.top && smaller.right < start.right && smaller.bottom < start.bottom)
-        for key in [KeyEquivalent.leftArrow, .rightArrow, .upArrow, .downArrow] { desk.pushCrop(key, out: true) }
+        for key in [MoveCommandDirection.left, .right, .up, .down] { desk.pushCrop(key, out: true) }
         let back = try crop()
         #expect(abs(back.left - start.left) < 1e-9 && abs(back.bottom - start.bottom) < 1e-9)
-        for _ in 0..<400 { desk.pushCrop(.leftArrow, out: false); desk.pushCrop(.downArrow, out: false) }
+        for _ in 0..<400 { desk.pushCrop(.left, out: false); desk.pushCrop(.down, out: false) }
         #expect(try crop().right > crop().left && crop().bottom > crop().top)
         desk.cropping = false
         desk.zoomed = true
@@ -163,7 +163,7 @@ import Testing
         for y in 0..<1240 { for x in 0..<874 { for c in 0..<3 { glass[x, y, c] = y > 150 && y < 1000 && y % 40 < 12 && x > 100 && x < 700 - y / 3 ? 4000 : 57000 } } }
         if let path = ProcessInfo.processInfo.environment["STILLWORKS_GLASS"] { glass = try RawScan.read(URL(fileURLWithPath: path)).scan }
         let bench = Workbench(device: RecordedScanner(film: Self.drawn(), glass: glass, dpi: 150, seconds: 3)), desk = Desk(bench: bench, place: home)
-        window.contentViewController = NSHostingController(rootView: MainWindow().environment(desk).environment(bench).tint(.accent))
+        window.contentViewController = NSHostingController(rootView: MainWindow().environmentObject(desk).environmentObject(bench).tint(.accent))
         window.setContentSize(NSSize(width: 1280, height: 800))
         desk.begin()
         await bench.setKind(.print)
@@ -178,8 +178,8 @@ import Testing
         try await look("45-print-not-chosen")
         desk.selected = page.id
         try await look("42-print-page")
-        desk.moveFrame(.leftArrow, resize: true)
-        desk.moveFrame(.upArrow, resize: true)
+        desk.moveFrame(.left, resize: true)
+        desk.moveFrame(.up, resize: true)
         let smaller = try #require(bench.roll?[page.id]).frame  // the right and lower side came inwards
         #expect(abs(page.frame.width - smaller.width - 0.25) < 1e-9 && abs(page.frame.height - smaller.height - 0.25) < 1e-9 && smaller.x == page.frame.x)
         await desk.scan()
@@ -202,7 +202,7 @@ import Testing
         var scanner = try #require(desk.bench.device as? RecordedScanner)
         scanner.name = "Canon CanoScan 8800F"  // it made the recording
         let bench = Workbench(device: scanner), desk = Desk(bench: bench, place: home)
-        window.contentViewController = NSHostingController(rootView: MainWindow().environment(desk).environment(bench).tint(.accent))
+        window.contentViewController = NSHostingController(rootView: MainWindow().environmentObject(desk).environmentObject(bench).tint(.accent))
         window.setContentSize(NSSize(width: 1280, height: 800))
         window.appearance = NSAppearance(named: .aqua)
         try await becomeApp()
@@ -220,7 +220,7 @@ import Testing
         for picture in pictures.dropFirst(4) { desk.selected = picture.id; desk.turn(1); desk.turn(1) }  // the second strip lay the other way round
         desk.selected = pictures[1].id
         try await until { desk.bench.images.count == pictures.count }
-        try await Task.sleep(for: .seconds(2))
+        try await Task.sleep(nanoseconds: UInt64(2 * 1e9))
         try await look("picture")
         desk.exporting = true
         try await look("export")
@@ -248,9 +248,9 @@ import Testing
         desk.addFrame()
         let new = try #require(desk.selected), frame = try #require(desk.bench.roll?[new]?.frame)
         #expect(!all.contains(new) && frame.width > 20 && frame.y >= 0)
-        desk.moveFrame(.rightArrow, resize: false)
-        desk.moveFrame(.rightArrow, resize: true)
-        desk.moveFrame(.downArrow, resize: true)
+        desk.moveFrame(.right, resize: false)
+        desk.moveFrame(.right, resize: true)
+        desk.moveFrame(.down, resize: true)
         let moved = try #require(desk.bench.roll?[new]?.frame)
         guard !Self.recorded else { return }  // there the new frame may already lie at the end of the film
         #expect(abs(moved.y - frame.y - 0.25) < 1e-9 && abs(moved.height - frame.height - 0.25) < 1e-9)
@@ -280,21 +280,27 @@ import Testing
                                                          windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: clicks, pressure: kind == .leftMouseUp ? 0 : 1))
         NSApplication.shared.postEvent(event, atStart: false)
     }
+    private func press(_ key: String, _ code: UInt16, _ with: NSEvent.ModifierFlags = []) async throws {
+        let event = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: with, timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                                                       context: nil, characters: key, charactersIgnoringModifiers: key, isARepeat: false, keyCode: code))
+        NSApplication.shared.postEvent(event, atStart: false)
+        try await Task.sleep(nanoseconds: 100_000_000)
+    }
     private func pull(_ a: CGPoint, _ b: CGPoint) async throws {
         try mouse(.leftMouseDown, a)
         for i in 1...8 {
             try mouse(.leftMouseDragged, CGPoint(x: a.x + (b.x - a.x) * Double(i) / 8, y: a.y + (b.y - a.y) * Double(i) / 8))
-            try await Task.sleep(for: .milliseconds(20))
+            try await Task.sleep(nanoseconds: 20_000_000)
         }
         try mouse(.leftMouseUp, b)
-        try await Task.sleep(for: .milliseconds(150))
+        try await Task.sleep(nanoseconds: 150_000_000)
     }
 
     /// The scan is uncovered as it arrives, and a pulled frame stays on the film.
     @Test func liveScan() async throws {
         defer { window.close() }
         let film = Self.drawn(), bench = Workbench(device: RecordedScanner(film: film, dpi: 150, seconds: 2)), desk = Desk(bench: bench, place: home)
-        window.contentViewController = NSHostingController(rootView: MainWindow().environment(desk).environment(bench).tint(.accent))
+        window.contentViewController = NSHostingController(rootView: MainWindow().environmentObject(desk).environmentObject(bench).tint(.accent))
         window.setContentSize(NSSize(width: 1280, height: 800))
         window.appearance = NSAppearance(named: .darkAqua)
         desk.begin()
@@ -334,7 +340,7 @@ import Testing
         far = f; far.x -= 500
         #expect(inside(film.held(far, from: f)) && film.held(far, from: f).width == f.width)
         desk.selected = p.id
-        for _ in 0..<200 { desk.moveFrame(.upArrow, resize: false) }
+        for _ in 0..<200 { desk.moveFrame(.up, resize: false) }
         #expect(try inside(#require(desk.bench.roll?[p.id]).frame))
         // the small picture belongs to its own piece of film, also while the frame is another size
         var half = f
@@ -358,7 +364,7 @@ import Testing
         let middle = CGPoint(x: 480, y: 380), beside = CGPoint(x: 12, y: 380)
         func click(_ p: CGPoint, _ clicks: Int = 1) async throws {
             for n in 1...clicks { try mouse(.leftMouseDown, p, clicks: n); try mouse(.leftMouseUp, p, clicks: n) }
-            try await Task.sleep(for: .milliseconds(500))
+            try await Task.sleep(nanoseconds: 500_000_000)
         }
         try await becomeApp()
         try await click(beside)  // the first click only wakes the window up
@@ -408,11 +414,56 @@ import Testing
         desk.selected = nil
         // the film lies elsewhere on a small screen, so several places are tried
         let content = try #require(window.contentView).bounds.size
+        var place = CGPoint.zero
         search: for y in [0.32, 0.25, 0.4, 0.72] { for x in [0.6, 0.45, 0.3, 0.15] {
-            try await click(CGPoint(x: content.width * x, y: content.height * y))
+            place = CGPoint(x: content.width * x, y: content.height * y)
+            try await click(place)
             if desk.selected != nil { break search }
         } }
         #expect(desk.selected != nil, "window \(content), mode \(desk.mode), live \(desk.bench.live != nil), frames \(desk.shown.count)")
+
+        func check(_ right: Bool, line: Int = #line) { #expect(right, "line \(line)") }  // or a failure would print whole pictures, which takes minutes
+        // a frame is removed with a key, drawn again by pulling, and a click beside it lets it go
+        let count = desk.shown.count
+        try await press("\u{7f}", 51)
+        check(desk.shown.count == count - 1)
+        desk.selected = nil
+        try await pull(place, CGPoint(x: place.x + 60, y: place.y + 60))
+        check(desk.shown.count == count && desk.selected != nil)
+        try await click(CGPoint(x: content.width * 0.4, y: content.height * 0.53))
+        check(desk.selected == nil)
+
+        // the keys of the film
+        let right = String(UnicodeScalar(NSRightArrowFunctionKey)!), up = String(UnicodeScalar(NSUpArrowFunctionKey)!)
+        try await press(right, 124)
+        check(desk.selected == desk.shown.first?.id)
+        try await press(right, 124)
+        check(desk.selected == desk.shown[1].id)
+        let wanted = desk.shown[1].wanted
+        try await press(" ", 49)
+        check(desk.shown[1].wanted != wanted)
+        if wanted { try await press(" ", 49) }
+        let frame = desk.shown[1].frame
+        try await press(up, 126, .option)
+        check(desk.shown[1].frame != frame)
+        desk.pointing = .clearFilm
+        try await press("\u{1b}", 53)
+        check(desk.pointing == nil)
+
+        // and those of the pictures
+        desk.show(.pictures)
+        try await look("38-keys")
+        (desk.zoomed, desk.selected) = (false, desk.shown.first?.id)
+        try await press(right, 124)
+        check(desk.selected == desk.shown[1].id)
+        try await press(" ", 49)
+        check(desk.zoomed)
+        desk.cropping = true
+        let before = desk.shown[1].crop
+        try await press(right, 124)
+        check(desk.shown[1].crop != before)
+        try await press("\r", 36)
+        check(!desk.cropping)
     }
 
     @Test func zoomingKeepsThePlaceUnderTheMouse() {

@@ -9,11 +9,11 @@ import Testing
 @MainActor @Suite(.enabled(if: ProcessInfo.processInfo.environment["STILLWORKS_SCANNER"] != nil)) struct RealScannerTests {
     @Test func aWholeRoll() async throws {
         let given = ProcessInfo.processInfo.environment, folder = URL(fileURLWithPath: given["STILLWORKS_SCANNER"]!)
-        let clock = ContinuousClock(), w = Workbench()
+        let w = Workbench()
         func step(_ name: String, _ work: () async throws -> Void) async throws {
-            let start = clock.now
+            let start = ProcessInfo.processInfo.systemUptime
             try await work()
-            print("REAL \(name): \((clock.now - start).formatted(.units(allowed: [.seconds], fractionalPart: .show(length: 1))))")
+            print("REAL \(name): \(String(format: "%.1f s", ProcessInfo.processInfo.systemUptime - start))")
             #expect(w.problem == nil, "\(name)")
         }
         try await step("connect") { await w.connect() }
@@ -26,7 +26,7 @@ import Testing
         if let most = given["STILLWORKS_PICTURES"].flatMap(Int.init) { w.change(w.toScan.dropFirst(most).map { var p = $0; p.wanted = false; return p }, "Leave out") }
         let count = w.toScan.count, watch = MemoryWatch()
         var shares: [Double] = []
-        let live = Task { while !Task.isCancelled { if let l = w.live, l.covers < 1, l.share != shares.last { shares.append(l.share) }; try? await Task.sleep(for: .milliseconds(50)) } }
+        let live = Task { while !Task.isCancelled { if let l = w.live, l.covers < 1, l.share != shares.last { shares.append(l.share) }; try? await Task.sleep(nanoseconds: 50_000_000) } }
         try await step("scan \(count) pictures") { await w.scanPictures() }
         live.cancel()
         print("REAL live picture: \(shares.count) steps, " + shares.prefix(40).map { String(format: "%.2f", $0) }.joined(separator: " "))

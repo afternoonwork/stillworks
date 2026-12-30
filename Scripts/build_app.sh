@@ -12,7 +12,7 @@ app=dist/Stillworks.app
 neutral=/private/tmp/stillworks-build
 mkdir -p -m 700 $neutral && [[ -O $neutral ]] || { echo "$neutral belongs to someone else."; exit 1 }
 rsync -a --delete Package.swift Sources Tests $neutral/
-for arch in x86_64 arm64; do swift build -c release --product Stillworks --triple $arch-apple-macosx14.0 --package-path $neutral --scratch-path $neutral/.build/$arch; done
+for arch in x86_64 arm64; do swift build -c release --product Stillworks --triple $arch-apple-macosx12.0 --package-path $neutral --scratch-path $neutral/.build/$arch; done
 
 rm -rf $app
 mkdir -p $app/Contents/{MacOS,Resources}
@@ -46,7 +46,7 @@ cat > $app/Contents/Info.plist <<PLIST
 <key>CFBundleVersion</key><string>$(git rev-list --count HEAD)</string>
 <key>CFBundleDevelopmentRegion</key><string>en</string>
 <key>CFBundleLocalizations</key><array><string>en</string>$(for l in Localization/*.lproj(N:t:r); do echo "<string>$l</string>"; done)</array>
-<key>LSMinimumSystemVersion</key><string>14.0</string>
+<key>LSMinimumSystemVersion</key><string>12.0</string>
 <key>LSApplicationCategoryType</key><string>public.app-category.photography</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSHumanReadableCopyright</key><string>Copyright 2026 The Stillworks authors. Free software under the GNU General Public License 3 or later. The licences of the scanner drivers are in the Help menu.</string>

@@ -64,3 +64,9 @@
   - No signature from Apple: it costs 99 dollars a year, also for free programs. So the first start needs "Open Anyway", which the guide explains. Homebrew's own list takes no unsigned apps any more, so it is left out.
   - The app never used Apple's sandbox.
 - **2026-12-29, two words for scanners in public.** *Tested:* somebody has scanned with this model and Stillworks (`tested`, `confirmed`). *Supported:* Stillworks has a driver for it (`expected`, `limited`). The definitions stand above the list, so nobody is misled. No model is called "untested": that says something about us and not about the scanner. The four levels stay in the code.
+- **2026-12-30, a build for macOS 12 and 13.** Old scanners often stand beside old Macs. For now it lives on its own branch, until it has been tried on a real Mac with macOS 12. Nobody here has macOS 13.
+  - One app for all systems. Only the panel at the side and the look of its groups differ: `OlderSystems.swift` in the app. `STILLWORKS_OLD=1` shows that window on a newer Mac, also with `Scripts/look.sh`.
+  - `ObservableObject` instead of `@Observable`, which needs macOS 14. More of the window is drawn again with each change.
+  - Keys, double clicks and the place of the mouse come from AppKit, because SwiftUI passes them on only since macOS 13 or 14. `NSRegularExpression` replaces Swift's own patterns.
+  - The menu has its own "Hide Settings", because Apple's needs macOS 14.
+- **2026-12-30, "Make Preview".** The view and the button for it were both called "Preview" and looked alike. Apple's guidelines ask for nouns for views and verbs for actions. The buttons keep Apple's own style: macOS 15 shows no colour for `borderedProminent` in a toolbar, and a style of our own is not wanted.

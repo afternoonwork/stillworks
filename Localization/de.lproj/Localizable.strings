@@ -3,6 +3,9 @@
 "Pictures" = "Bilder";
 "View" = "Ansicht";
 "Preview" = "Vorschau";
+"Show Settings" = "Einstellungen einblenden";
+"Hide Settings" = "Einstellungen ausblenden";
+"Make Preview" = "Vorschau erstellen";
 "Scan %lld Pictures" = "%lld Bilder scannen";
 "Scan 1 Picture" = "1 Bild scannen";
 "Export…" = "Exportieren …";
@@ -14,7 +17,7 @@
 
 /* Rolls */
 "Next Scans" = "Nächste Scans";
-"Delete the current scans and begin with other film. For more pictures from the same roll, put them in and choose Preview." = "Die aktuellen Scans löschen und mit anderem Film beginnen. Für weitere Bilder derselben Rolle: einlegen und auf „Vorschau“ klicken.";
+"Delete the current scans and begin with other film. For more pictures from the same roll, put them in and choose Make Preview." = "Die aktuellen Scans löschen und mit anderem Film beginnen. Für weitere Bilder derselben Rolle: einlegen und auf „Vorschau erstellen“ klicken.";
 "1 picture is not exported yet" = "1 Bild wurde noch nicht exportiert";
 "%lld pictures are not exported yet" = "%lld Bilder wurden noch nicht exportiert";
 "Delete Scans" = "Scans löschen";
@@ -45,8 +48,8 @@
 "Click a clear gap between two pictures. Press Esc to cancel." = "Klicke auf eine unbelichtete Stelle zwischen zwei Bildern. Zum Abbrechen Esc drücken.";
 "No preview yet" = "Noch keine Vorschau";
 "Plug your scanner in and switch it on. Stillworks finds it by itself." = "Schließe deinen Scanner an und schalte ihn ein. Stillworks erkennt ihn automatisch.";
-"Put the print face down on the glass, close the lid and choose Preview." = "Lege den Abzug mit der Bildseite nach unten auf das Glas, schließe den Deckel und klicke auf „Vorschau“.";
-"Put the film into the holder and choose Preview." = "Lege den Film in den Filmhalter und klicke auf „Vorschau“.";
+"Put the print face down on the glass, close the lid and choose Make Preview." = "Lege den Abzug mit der Bildseite nach unten auf das Glas, schließe den Deckel und klicke auf „Vorschau erstellen“.";
+"Put the film into the holder and choose Make Preview." = "Lege den Film in den Filmhalter und klicke auf „Vorschau erstellen“.";
 "Leave Out of Next Scan" = "Beim nächsten Scan auslassen";
 "Include in Next Scan" = "Für nächsten Scan auswählen";
 "Remove Frame" = "Rahmen entfernen";
@@ -89,7 +92,7 @@
 "This scanner sees one picture at a time. For the best colours, preview a blank piece of the film first." = "Dieser Scanner erfasst immer nur ein Bild. Für die besten Farben erstelle zuerst eine Vorschau von einem unbelichteten Stück Film.";
 "Pick Clear Film" = "Unbelichtete Stelle wählen";
 "The colours of negatives are worked out from the clear film between the pictures. Pick it yourself if they look wrong." = "Stillworks bestimmt die Farben von Negativen anhand des unbelichteten Films zwischen den Bildern. Wähle die Stelle selbst, wenn die Farben nicht stimmen.";
-"The holder seems to cover part of a picture. Move the film a little, then choose Preview again." = "Der Filmhalter verdeckt anscheinend einen Teil eines Bildes. Verschiebe den Film ein wenig und klicke dann erneut auf „Vorschau“.";
+"The holder seems to cover part of a picture. Move the film a little, then choose Make Preview again." = "Der Filmhalter verdeckt anscheinend einen Teil eines Bildes. Verschiebe den Film ein wenig und klicke dann erneut auf „Vorschau erstellen“.";
 
 /* Pictures */
 "No scans yet" = "Noch keine Scans";
