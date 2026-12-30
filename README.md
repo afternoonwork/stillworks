@@ -7,19 +7,19 @@
 <a href="https://afternoonwork.github.io/stillworks/scanners">Scanners</a>
 </p>
 
-![Stillworks with a scanned colour negative: a village by a lake](docs/images/en/picture.jpg)
+![Stillworks with a scanned colour negative: a village by a lake](docs/images/en/picture.webp)
 
 Many good film scanners stopped working because their maker stopped updating the software. Stillworks comes with its own drivers, so you can use them again. It finds the pictures on your film and turns negatives into finished pictures.
 
+![The preview: two strips of film, each picture in its frame](docs/images/en/preview.webp)
+
 It scans 35mm, medium format, sheet film, slides and prints, in colour and in black and white. You don’t need film profiles, because Stillworks works out the colours from the clear film between your pictures. If your scanner has infrared light, it can remove dust and scratches as well.
+
+![The same piece of film with dust, and after dust removal](docs/images/dust.webp)
 
 Raw scans are never changed. You can export JPEG, 16-bit TIFF, or the raw scan for other film apps.
 
 Stillworks is free, with no account and no tracking, and it never uses the internet. It runs on macOS 14 or newer, on Intel and Apple silicon, in English and German.
-
-| ![Preview: every picture has its frame](docs/images/en/preview.jpg) | ![Dust removal: before and after](docs/images/dust.jpg) |
-| --- | --- |
-| Preview: every picture has its frame | Dust removal: before and after |
 
 ## Scanners
 

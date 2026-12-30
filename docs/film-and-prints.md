@@ -41,7 +41,7 @@ Nikon’s Coolscans show all the pictures on a strip.
 
 Infrared light passes through the colours of the film, but dust and scratches block it. A second scan in infrared therefore shows only the dust. Stillworks fills in those places from the film around them and leaves the rest of the picture as it was scanned.
 
-![The same piece of film with and without dust](images/dust.jpg)
+![The same piece of film with and without dust](images/dust.webp)
 
 You need a scanner with infrared light, and the [list of scanners](scanners.md) shows which ones have it. Dust removal works with colour negatives and most slides, though Kodachrome can cause faults.
 

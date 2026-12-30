@@ -23,7 +23,7 @@ On the right, set **Type** to Colour negative, Black and white negative, Slide o
 
 When the preview is ready, you’ll see your film with a frame around each picture. Some pictures may be upside down, depending on how the film lies in the holder. You can turn them after scanning.
 
-![The preview: two strips of film, each picture in its frame](images/en/preview.jpg)
+![The preview: two strips of film, each picture in its frame](images/en/preview.webp)
 
 Check the frames before you scan:
 
@@ -44,7 +44,7 @@ Click the scan button at the top right. It shows how many pictures you have tick
 
 Finished pictures appear under **Scans**, and often they need nothing more.
 
-![A finished picture with the controls for light and colour](images/en/picture.jpg)
+![A finished picture with the controls for light and colour](images/en/picture.webp)
 
 - To change light and colour, move the sliders. Double-click the name of a slider to set it back.
 - To remove a colour cast, click **Pick Grey**, then click something that was grey or white.
