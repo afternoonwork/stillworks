@@ -383,6 +383,9 @@ let hasSane = FileManager.default.isExecutableFile(atPath: Files.sane.appendingP
         #expect(ScanError.from("scanimage: open of device pixma failed: Invalid argument") == .notFound)
         #expect(ScanError.from("scanimage: open of device x failed: Device busy") == .busy)
         #expect(ScanError.from("scanimage: sane_start: Error during device I/O") == .connection)
+        // "canceled" alone can have many reasons
+        #expect(ScanError.from("[pixma] no light for film\nscanimage: sane_read: Operation was canceled") == .noLight)
+        #expect(ScanError.from("scanimage: sane_read: Operation was canceled") == .other("scanimage: sane_read: Operation was canceled"))
         #expect(ScanError.from("[gt68xx] Couldn't open firmware file") == .needsFirmware)
     }
 

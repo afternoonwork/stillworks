@@ -16,6 +16,10 @@ macOS blocks the app the first time you open it. Go to **System Settings › Pri
 3. Switch the scanner off and on again, then choose **Scan › Connect Scanner**.
 4. Look for your model in the [list of scanners](scanners.md). If it needs [Epson’s driver](scanners.md#epsons-driver), install that, then plug the scanner in again.
 
+## The scanner sees no light for film
+
+Many flatbeds have a cover over the light in the lid, which you need for prints but not for film. Take it off, close the lid and try again. If the message comes back, the lamp may be broken.
+
 ## The scan stops or hangs
 
 Switch the scanner off and on, let it warm up, then try again.

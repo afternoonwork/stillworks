@@ -11,6 +11,7 @@ public enum ScanError: Error, Equatable, CustomStringConvertible {
     case needsFirmware
     case needsMakerDriver(String)
     case noFilm
+    case noLight
     case filmMoved
     case tooLarge
     case nothingUsable
@@ -26,6 +27,7 @@ public enum ScanError: Error, Equatable, CustomStringConvertible {
     /// Makes sense of what scanimage and the drivers print.
     static func from(_ text: String) -> ScanError {
         let low = text.lowercased()
+        if low.contains("[pixma] no light for film") { return .noLight }  // our patch; the driver itself only says "canceled"
         if low.contains("firmware") && (low.contains("no such file") || low.contains("couldn't") || low.contains("not found")) { return .needsFirmware }
         if low.contains("no sane devices") || low.contains("open of device") && low.contains("invalid argument") { return .notFound }
         if low.contains("device busy") || low.contains("access to resource") { return .busy }
@@ -50,6 +52,7 @@ public enum ScanError: Error, Equatable, CustomStringConvertible {
         case .needsFirmware: "This scanner needs a firmware file from its maker."
         case .needsMakerDriver(let name): "\(name) needs its maker's driver. Install the ICA scanner driver from the maker's website, then plug the scanner in again."
         case .noFilm: "There is no film in the scanner. Put it in, then try again."
+        case .noLight: "The scanner sees no light for film. Take the cover off the light in the lid, close the lid, then try again. If this keeps happening, the lamp may be broken."
         case .filmMoved: "The film was moved since the preview. Make a new preview."
         case .tooLarge: "This scan would be larger than 4 GB. Choose a lower resolution or a smaller area."
         case .nothingUsable: "The scanner answers, but its driver offers no way of scanning that Stillworks understands."

@@ -185,6 +185,8 @@
 "Check the cable, switch the scanner off and on, then try again." = "Prüfe das Kabel, schalte den Scanner aus und wieder ein und versuche es dann erneut.";
 "There is no film in the scanner" = "Es ist kein Film im Scanner";
 "Put it in, then try again." = "Lege ihn ein und versuche es dann erneut.";
+"The scanner sees no light for film" = "Der Scanner erkennt kein Licht für Film";
+"Take the cover off the light in the lid, close the lid, then try again. If this keeps happening, the lamp may be broken." = "Nimm die Abdeckung von der Lampe im Deckel ab, schließe den Deckel und versuche es dann erneut. Wenn das immer wieder passiert, ist die Lampe vielleicht defekt.";
 "The film was moved since the preview" = "Der Film wurde seit der Vorschau bewegt";
 "Make a new preview." = "Mache eine neue Vorschau.";
 "This scanner cannot be used yet" = "Dieser Scanner kann noch nicht verwendet werden";
