@@ -17,7 +17,7 @@ It scans 35mm, medium format, sheet film, slides and prints, in colour and in bl
 
 ![The same piece of film with dust, and after dust removal](docs/images/dust.webp)
 
-Raw scans are never changed. You can export JPEG, 16-bit TIFF, or the raw scan for other film apps.
+You can export JPEG, 16-bit TIFF, or the raw scan for other film apps.
 
 Stillworks is free, with no account and no tracking, and it never uses the internet. It runs on macOS 14 or newer, on Intel and Apple silicon, in English and German.
 
