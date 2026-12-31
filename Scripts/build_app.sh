@@ -28,7 +28,7 @@ mkdir $licences
 cp LICENSE $licences/Stillworks.txt
 cp THIRD-PARTY.md "$licences/Parts by others.txt"
 for part in sane plenka film; do mv $app/Contents/Resources/$part/licences $licences/$part; cp Scripts/build_$part.sh $licences/$part/; done
-cp Scripts/*-infrared.patch $licences/sane/; cp Scripts/plenka-cancel.patch $licences/plenka/; cp Scripts/nkscan-without-nikon.patch $licences/film/
+cp Scripts/*-infrared.patch Scripts/pixma-no-light.patch $licences/sane/; cp Scripts/plenka-cancel.patch $licences/plenka/; cp Scripts/nkscan-without-nikon.patch $licences/film/
 [[ -f dist/Stillworks.icns ]] || { swift Scripts/make_icon.swift dist/Stillworks.iconset && iconutil -c icns dist/Stillworks.iconset -o dist/Stillworks.icns }
 cp dist/Stillworks.icns $app/Contents/Resources/
 for language in Localization/*.lproj(N); do cp -R $language $app/Contents/Resources/; done
