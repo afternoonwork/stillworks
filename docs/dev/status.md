@@ -30,5 +30,5 @@ Everything else is checked with SANE's pretend scanner, pretend scanners of our 
 ## Looking after the project
 - **A report about a scanner:** each good one goes into `Scripts/confirmed.json` as `"vendor:product": {"level": "confirmed"}`. Then `python3 -I Scripts/make_scanner_list.py <unpacked sane-backends folder>` makes the list anew, and `python3 -I Scripts/make_scanner_page.py` the scanner page of the guide. Nothing else may call a scanner tested.
 - **A new release:** `git tag v0.9.1`, push the tag, look at the draft on GitHub, press Publish. `Scripts/build_release.sh 0.9.1` does the same on any Mac.
-- **A new SANE:** when 1.5 is out, take it instead of the fixed commit in `Scripts/build_sane.sh`, and see whether the two patches are still needed. Build, run the tests, make the scanner list anew, and scan with a real 8800F.
+- **A new SANE:** when 1.5 is out, take it instead of the fixed commit in `Scripts/build_sane.sh`, and see whether the three patches are still needed. Build, run the tests, make the scanner list anew, and scan with a real 8800F.
 - **Owners wanted:** Plustek OpticFilm 135 and 135i, PrimeFilm 1800 AFL (an open driver exists, `Pr0fB0ff/primefilm-1800afl`, but a mistake may damage the scanner), and Nikon's scanners with FireWire or SCSI. These need somebody who has one and wants to help.

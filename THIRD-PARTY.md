@@ -21,6 +21,7 @@ Each change has the licence of the part it changes.
 
 - `Scripts/8800f-infrared.patch`: SANE, infrared for the CanoScan 8800F.
 - `Scripts/epson2-infrared.patch`: SANE, infrared for large Epsons.
+- `Scripts/pixma-no-light.patch`: SANE, says when a Canon scanner sees no light for film.
 - `Scripts/plenka-cancel.patch`: plenka, stops a scan properly.
 - `Scripts/nkscan-without-nikon.patch`: nkscan, takes out data that belong to Nikon.
 

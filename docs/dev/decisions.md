@@ -19,7 +19,7 @@ What is true today, by topic.
 
 ### SANE
 - `build_sane.sh` takes one fixed commit after 1.4.0, because no release yet has the Minolta Dual IV, the second Plustek OpticFilm 8200i, the Canon LiDE 500F and a repair for infrared on the Nikon LS-50. The next release should replace it.
-- Two patches: infrared for the CanoScan 8800F, and infrared for the Epson 4990, V700, V750, V800 and V850. SANE has the second one, but leaves it out of every build. Its authors tried it on the 4990 only.
+- Three patches: infrared for the CanoScan 8800F, a clear message when a Canon scanner sees no light for film, and infrared for the Epson 4990, V700, V750, V800 and V850. SANE has the last one, but leaves it out of every build. Its authors tried it on the 4990 only.
 - Some models share one USB number, for example the slide scanners of the driver `pieusb`. The list names every model that SANE calls at least basic, with the weakest level of them. The Reflecta RPS 10M is not in SANE's list of models, so it stays out until there is proof that it works.
 - Drivers that mostly serve document feeders stay out. So does `artec_eplus48u`, which needs a firmware file from the maker.
 - `hp3900` names film sources for nearly every model, with or without a light for film. They are not used until somebody with such a scanner has tried.

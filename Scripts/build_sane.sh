@@ -48,6 +48,7 @@ echo "1.4.0-${SANE:0:8}" > .tarball-version  # the version it reports
 ./autogen.sh
 patch -p1 < "$ROOT/Scripts/8800f-infrared.patch"
 patch -p1 < "$ROOT/Scripts/epson2-infrared.patch"
+patch -p1 < "$ROOT/Scripts/pixma-no-light.patch"
 # PKG_CONFIG_LIBDIR hides Homebrew's libraries, so only the static ones above are linked
 PKG_CONFIG_PATH="" PKG_CONFIG_LIBDIR="$P/lib/pkgconfig" BACKENDS="$DRIVERS" ./configure $HOST \
   --prefix="$P" --disable-shared --enable-static --enable-preload --enable-pthread --with-usb \

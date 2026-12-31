@@ -1,0 +1,34 @@
+--- a/backend/pixma/pixma_mp800.c
++++ b/backend/pixma/pixma_mp800.c
+@@ -1027,6 +1027,8 @@
+   }
+   return pixma_exec (s, &mp->cb);
+ }
++
++static int read_error_info (pixma_t * s, void *buf, unsigned size);
+ 
+ static int query_status_3 (pixma_t * s)
+ {
+@@ -1036,7 +1038,11 @@
+ 
+   status_len = 8;
+   data = pixma_newcmd (&mp->cb, cmd_status_3, 0, status_len);
+-  RET_IF_ERR(pixma_exec (s, &mp->cb));
++  error = pixma_exec (s, &mp->cb);
++  if (error == PIXMA_ECANCELED)
++    read_error_info (s, NULL, 0); /* says why */
++  if (error < 0)
++    return error;
+   memcpy (mp->current_status, data, status_len);
+   return error;
+ }
+@@ -1129,6 +1135,9 @@
+ 
+   data = pixma_newcmd (&mp->cb, cmd_error_info, 0, len);
+   RET_IF_ERR(pixma_exec (s, &mp->cb));
++  /* SCSI sense data: 60h is "lamp failure" */
++  if (mp->cb.reslen == mp->cb.expected_reslen && data[0] == 0x70 && data[12] == 0x60 && is_scanning_from_tpu (s))
++    PDBG(pixma_dbg (1, "no light for film\n"));
+   if (buf && len < size)
+   {
+     size = len;
